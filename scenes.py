@@ -6,6 +6,7 @@ from pico2d import load_image
 import game_world
 import lobby_map
 import outer_fortress
+import seal_forecourt
 import talisman_gallery
 import ui
 from armored_wraith import ArmoredWraith
@@ -135,6 +136,15 @@ class Scene:
             self.camera.follow(player.x, player.y, delta_time, snap=flash_pending and delta_time > 0)
 
 
+def remaining_enemies_label(enemies):
+    remaining = sum(enemy.hp > 0 for enemy in enemies)
+    if remaining == 1:
+        return '1 enemy remaining'
+    if remaining > 1:
+        return f'{remaining} enemies remaining'
+    return None
+
+
 def create_outer_fortress_scene(player, dice_ui):
     world = game_world.GameWorld()
     camera = Camera((CANVAS_WIDTH, CANVAS_HEIGHT), outer_fortress.SIZE)
@@ -148,16 +158,9 @@ def create_outer_fortress_scene(player, dice_ui):
     statue = TalismanStatue(route[0], patrol=route, patrol_area=outer_fortress.EAST_COURT)
     enemies = (*wraiths, *hounds, statue)
 
-    def gallery_lock_label():
-        remaining = sum(enemy.hp > 0 for enemy in enemies)
-        if remaining == 1:
-            return '1 enemy remaining'
-        if remaining:
-            return f'{remaining} enemies remaining'
-        return None
-
     gallery_door = MapDoor(player, outer_fortress.GALLERY_EXIT_AREA, '[E] Enter Talisman Gallery',
-                           destination='talisman_gallery', camera=camera, locked_label=gallery_lock_label)
+                           destination='talisman_gallery', camera=camera,
+                           locked_label=lambda: remaining_enemies_label(enemies))
     world.add(MapBackground('stage_01_outer_fortress.png', outer_fortress.SIZE), game_world.BACKGROUND)
     world.add(LandingWarning(statue), game_world.BACKGROUND)
     for enemy in enemies:
@@ -196,8 +199,25 @@ def create_talisman_gallery_scene(player, dice_ui):
         world.add(pillar, game_world.OBJECTS, foot_y=lambda y=foot_y: y)
     world.add(player, game_world.OBJECTS, foot_y=lambda: player.y - player.FOOT_OFFSET_Y)
     add_hud(world, player, dice_ui)
-    return Scene(world, talisman_gallery.ENTRY, player.RIGHT,
+    door = MapDoor(player, talisman_gallery.FORECOURT_EXIT_AREA, '[E] Enter Seal Forecourt',
+                   destination='seal_forecourt', camera=camera,
+                   locked_label=lambda: remaining_enemies_label(enemies))
+    world.add(door, game_world.UI)
+    return Scene(world, talisman_gallery.ENTRY, player.RIGHT, doors=(door,),
                  enemies=enemies, can_move=talisman_gallery.can_walk, camera=camera)
+
+
+def create_seal_forecourt_scene(player, dice_ui):
+    world = game_world.GameWorld()
+    camera = Camera((CANVAS_WIDTH, CANVAS_HEIGHT), seal_forecourt.SIZE)
+    world.add(MapBackground('stage_03_seal_forecourt.png', seal_forecourt.SIZE), game_world.BACKGROUND)
+    for name, left, top, foot_y in seal_forecourt.LANTERN_SPRITES:
+        lantern = MapObjectSprite(name, left, top, seal_forecourt.SIZE[1])
+        world.add(lantern, game_world.OBJECTS, foot_y=lambda y=foot_y: y)
+    world.add(player, game_world.OBJECTS, foot_y=lambda: player.y - player.FOOT_OFFSET_Y)
+    add_hud(world, player, dice_ui)
+    return Scene(world, seal_forecourt.ENTRY, player.RIGHT, can_move=seal_forecourt.can_walk,
+                 camera=camera)
 
 
 def create_lobby_scene(player, dice_ui):

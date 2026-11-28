@@ -4,6 +4,7 @@ from collision import _polygon_location
 
 SIZE = 2600, 1500
 ENTRY = 348, 142  # Foot position on the lower-left entrance path.
+FORECOURT_EXIT_AREA = BoundingBox(2180, 1048, 2360, 1140)
 
 # Keep enemies in four parts of the courtyard. The first point of each loop is the spawn.
 WEST_COURT = BoundingBox(375, 350, 1030, 1195)
