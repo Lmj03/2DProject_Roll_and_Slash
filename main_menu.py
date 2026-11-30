@@ -2,7 +2,7 @@ from enum import Enum, auto
 
 from pico2d import (
     SDL_BUTTON_LEFT, SDL_KEYDOWN, SDL_MOUSEBUTTONDOWN, SDL_MOUSEMOTION, SDL_QUIT,
-    SDLK_DOWN, SDLK_ESCAPE, SDLK_RETURN, SDLK_UP, draw_line, get_events,
+    SDLK_DOWN, SDLK_ESCAPE, SDLK_RETURN, SDLK_UP, get_events,
 )
 from sdl2 import SDLK_KP_ENTER, SDL_SetTextureColorMod
 
@@ -25,18 +25,29 @@ BUTTONS = {
 }
 
 
+BUTTON_LABELS = {
+    MenuAction.START: 'START GAME',
+    MenuAction.QUIT: 'QUIT',
+    MenuAction.LOAD: 'LOAD GAME',
+}
+
+
 class MainMenu:
+    # The controls sheet contains the reusable button and the patch under the original buttons.
+    BUTTON_CELL = (0, 0, 420, 65)
+    BACKDROP_CELL = (0, 65, 480, 190)
+    BACKDROP_ORIGIN = (146, 348)  # Left, top on main_menu.png.
+
     def __init__(self, width, height, *, save_available=False):
         self.image = load_image('asset/main_menu.png')
+        self.controls = load_image('asset/main_menu_controls.png')
         self.width, self.height = width, height
         self.scale_x = width / self.image.w
         self.scale_y = height / self.image.h
         self.selected = MenuAction.START
         self.options = tuple(BUTTONS) if save_available else (MenuAction.START, MenuAction.QUIT)
         self.load_failed = False
-        if save_available:
-            self.load_frame = load_image('asset/health_bar_frame.png')
-            self.load_font = load_font(max(1, round(22 * self.scale_y)))
+        self.font = load_font(max(1, round(25 * self.scale_y)))
 
     def handle_events(self):
         for event in get_events():
@@ -66,38 +77,38 @@ class MainMenu:
 
     def draw(self):
         self.image.draw(self.width / 2, self.height / 2, self.width, self.height)
-        if MenuAction.LOAD in self.options:
-            self._draw_load_button()
-        if self.selected != MenuAction.START:
-            self._dim_start()
-            box = BUTTONS[self.selected]
-            center_y = (box.bottom + box.top) / 2
-            for edge, direction in ((box.left, 1), (box.right, -1)):
-                tip = (edge - 5 * direction) * self.scale_x
-                back = (edge - 13 * direction) * self.scale_x
-                for offset in (-5, 5):
-                    draw_line(back, (center_y + offset) * self.scale_y,
-                              tip, center_y * self.scale_y, 236, 186, 112)
-
-    def _draw_load_button(self):
-        box = BUTTONS[MenuAction.LOAD]
-        x = (box.left + box.right) / 2 * self.scale_x
-        y = (box.bottom + box.top) / 2 * self.scale_y
-        self.load_frame.draw(x, y, (box.right - box.left) * self.scale_x, (box.top - box.bottom) * self.scale_y)
-        DiceSlot._draw_label(self.load_font, 'LOAD GAME', x, y, (248, 221, 177))
+        self._draw_backdrop()
+        for action in self.options:
+            self._draw_button(action)
         if self.load_failed:
-            DiceSlot._draw_label(self.load_font, 'Load failed', x, (box.bottom - 15) * self.scale_y,
+            box = BUTTONS[MenuAction.LOAD]
+            x = (box.left + box.right) / 2 * self.scale_x
+            DiceSlot._draw_label(self.font, 'Load failed', x, (box.bottom - 15) * self.scale_y,
                                  (243, 154, 117))
 
-    def _dim_start(self):
-        # Dim the three parts of the baked-in gold frame without tinting its corners.
-        SDL_SetTextureColorMod(self.image.texture, 158, 158, 158)
+    def _draw_backdrop(self):
+        left, top = self.BACKDROP_ORIGIN
+        _, _, width, height = self.BACKDROP_CELL
+        self.controls.clip_draw(
+            *self.BACKDROP_CELL,
+            (left + width / 2) * self.scale_x,
+            (self.image.h - top - height / 2) * self.scale_y,
+            width * self.scale_x, height * self.scale_y,
+        )
+
+    def _draw_button(self, action):
+        box = BUTTONS[action]
+        x = (box.left + box.right) / 2 * self.scale_x
+        y = (box.bottom + box.top) / 2 * self.scale_y
+        width = (box.right - box.left) * self.scale_x
+        height = (box.top - box.bottom) * self.scale_y
+        focused = action == self.selected
+        if not focused:
+            SDL_SetTextureColorMod(self.controls.texture, 151, 139, 139)
         try:
-            for left, bottom, width, height in ((186, 270, 387, 61), (170, 282, 16, 36), (573, 282, 16, 36)):
-                self.image.clip_draw(
-                    left, bottom, width, height,
-                    (left + width / 2) * self.scale_x, (bottom + height / 2) * self.scale_y,
-                    width * self.scale_x, height * self.scale_y,
-                )
+            self.controls.clip_draw(*self.BUTTON_CELL, x, y, width, height)
         finally:
-            SDL_SetTextureColorMod(self.image.texture, 255, 255, 255)
+            if not focused:
+                SDL_SetTextureColorMod(self.controls.texture, 255, 255, 255)
+        color = (255, 229, 177) if focused else (203, 183, 158)
+        DiceSlot._draw_label(self.font, BUTTON_LABELS[action], x, y, color)
