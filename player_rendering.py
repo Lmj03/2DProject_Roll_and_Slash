@@ -3,7 +3,7 @@ from json import load
 from pathlib import Path
 
 from pico2d import load_font, load_image
-from sdl2 import SDL_SetTextureColorMod
+from sdl2 import SDL_SetTextureAlphaMod, SDL_SetTextureColorMod
 
 from bounding_box import BoundingBox
 from damage_popups import draw_damage_popups
@@ -122,6 +122,7 @@ class PlayerRenderer:
     def draw(self, player, camera=None):
         if player.flash_path is not None:
             self._draw_flash_trail(player, camera)
+        self._draw_dash_afterimages(player, camera)
         self._draw_shadow(player, camera)
         self._draw_frame(player, self._body_frame(player), tint_on_hit=True, camera=camera)
         trail = self._trail_frame(player)
@@ -140,6 +141,32 @@ class PlayerRenderer:
         self.flash_trail.clip_composite_draw(player.frame * width, 0, width, height,
                                              path.angle, '', x, y, max(1, round(path.length)),
                                              self.FLASH_TRAIL_HEIGHT)
+
+    def _draw_dash_afterimages(self, player, camera):
+        dash = player.dash
+        if not dash.afterimages:
+            return
+
+        image = self.run
+        size = round(100 * self.DRAW_SCALE)
+        SDL_SetTextureColorMod(image.texture, 42, 38, 52)
+        try:
+            for afterimage in dash.afterimages:
+                fade = (afterimage.expires_at - dash.time) / dash.AFTERIMAGE_LIFETIME
+                SDL_SetTextureAlphaMod(image.texture, round(140 * fade))
+                x = afterimage.x
+                y = afterimage.y + player.FOOT_OFFSET_Y * (self.DRAW_SCALE - 1)
+                if camera is not None:
+                    x, y = camera.project(x, y)
+                left = dash.POSE_FRAME * 100
+                bottom = self.ANIMATION_ROWS[afterimage.facing] * 100
+                if afterimage.facing == LEFT:
+                    image.clip_composite_draw(left, bottom, 100, 100, 0, 'h', x, y, size, size)
+                else:
+                    image.clip_draw(left, bottom, 100, 100, x, y, size, size)
+        finally:
+            SDL_SetTextureAlphaMod(image.texture, 255)
+            SDL_SetTextureColorMod(image.texture, 255, 255, 255)
 
     def _draw_shadow(self, player, camera=None):
         x = player.x
@@ -174,6 +201,8 @@ class PlayerRenderer:
         if player.state in self.sword_skill_sheets:
             motion, _ = self.sword_skill_sheets[player.state][player.dir]
             return SpriteFrame(motion, mirror_left=False)
+        if player.state == 'DASH':
+            return SpriteFrame(self.run, row=self.ANIMATION_ROWS[player.dir], column=player.dash.POSE_FRAME)
         image = self.run if player.state == 'RUN' else self.idle
         return SpriteFrame(image, row=self.ANIMATION_ROWS[player.dir])
 

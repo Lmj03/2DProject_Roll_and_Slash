@@ -1,7 +1,7 @@
 from math import isfinite
 from random import random
 
-from pico2d import SDL_KEYDOWN, SDL_KEYUP, SDLK_1, SDLK_6, SDLK_a
+from pico2d import SDL_KEYDOWN, SDL_KEYUP, SDLK_1, SDLK_6, SDLK_LSHIFT, SDLK_a
 from transitions import Machine
 
 from buffs import BuffState
@@ -9,6 +9,7 @@ from camera import ScreenShake
 from damage_popups import POPUP_DURATION, add_damage_popup, update_damage_popups
 import player_movement as movement
 from flash_strike import FlashPath, find_flash_landing
+from player_dash import PlayerDash
 from player_rendering import DOWN_ATTACK_WIDTH_SCALE, PlayerRenderer
 
 
@@ -86,6 +87,8 @@ class player:
         self._attack_key_down = False
         self._attack_queued = False
         self._parry_queued = False
+        self._dash_queued = False
+        self.dash = PlayerDash()
         self.attack_combo = 0
         self.attack_id = 0
         self.flash_path = None
@@ -96,10 +99,12 @@ class player:
         self.move_y = 0
         self.machine = Machine(
             model=self,
-            states=['IDLE', 'RUN', *self.ATTACK_STATES],
+            states=['IDLE', 'RUN', 'DASH', *self.ATTACK_STATES],
             transitions=[
                 {'trigger': 'start_running', 'source': 'IDLE', 'dest': 'RUN'},
                 {'trigger': 'stop_running', 'source': 'RUN', 'dest': 'IDLE'},
+                {'trigger': 'start_dash', 'source': ['IDLE', 'RUN'], 'dest': 'DASH', 'after': '_begin_dash'},
+                {'trigger': 'stop_dash', 'source': 'DASH', 'dest': 'IDLE'},
                 {'trigger': 'start_attack', 'source': ['IDLE', 'RUN'], 'dest': 'ATTACK'},
                 {'trigger': 'chain_attack', 'source': 'ATTACK', 'dest': 'ATTACK'},
                 {'trigger': 'start_quick_thrust', 'source': ['IDLE', 'RUN'], 'dest': 'QUICK_THRUST'},
@@ -118,7 +123,7 @@ class player:
 
     def take_damage(self, amount, *, attacker=None, apply_defense=False):
         """Apply damage with optional armor reduction and a parry target."""
-        if not isfinite(amount) or amount <= 0 or self.hp <= 0:
+        if not isfinite(amount) or amount <= 0 or self.hp <= 0 or self.state == 'DASH':
             return 0
         if (attacker is not None and self.state == 'PARRY'
                 and self.frame in self.PARRY_ACTIVE_FRAMES):
@@ -174,6 +179,7 @@ class player:
         self._animation_time = 0.0
         self._attack_queued = False
         self._parry_queued = False
+        self._dash_queued = False
         if self.state in self.ATTACK_STATES:
             self.attack_id += 1
         self.flash_path = None
@@ -183,10 +189,19 @@ class player:
         self._attack_key_down = False
         self._attack_queued = False
         self._parry_queued = False
+        self._dash_queued = False
         self._sync_movement()
 
     def handle_events(self, event):
         if event.type not in (SDL_KEYDOWN, SDL_KEYUP):
+            return
+
+        if event.key == SDLK_LSHIFT:
+            if event.type == SDL_KEYDOWN and self.hp > 0 and self.dash.ready:
+                if self.state in ('IDLE', 'RUN'):
+                    self.start_dash()
+                elif self.state == 'ATTACK':
+                    self._dash_queued = True
             return
 
         if event.key == SDLK_a:
@@ -224,7 +239,7 @@ class player:
         else:
             self.pressed_keys.discard(event.key)
 
-        if self.state in self.ATTACK_STATES and self.state != 'SWORD_SPIN':
+        if self.state == 'DASH' or (self.state in self.ATTACK_STATES and self.state != 'SWORD_SPIN'):
             return
         self._sync_movement()
 
@@ -267,11 +282,23 @@ class player:
             self._update_motion(delta_time, can_move)
 
     def _update_motion(self, delta_time, can_move):
+        self.dash.update(delta_time)
         self._animation_time += delta_time
         if self.state == 'ATTACK':
             delta_time = self._advance_normal_attack(delta_time)
             if delta_time is None:
                 return
+        if self.state == 'DASH':
+            delta_time = self.dash.advance(
+                delta_time,
+                move=lambda distance: self._move_along(self.dash.axes, distance, can_move),
+                position=lambda: (self.x, self.y),
+            )
+            if delta_time is None:
+                return
+            self.stop_dash()
+            self._sync_movement()
+            self._animation_time = delta_time
         if self.state in self.SWORD_SKILL_TIMINGS:
             frame_time, frame_count = self.SWORD_SKILL_TIMINGS[self.state]
             if self.state == 'DASH_CHOP':
@@ -318,8 +345,9 @@ class player:
                 return None
 
             parry = self._parry_queued and self._can_use_sword_skill(self.PARRY_SKILL_INDEX)
+            dash = self._dash_queued and self.hp > 0
             move = not self._attack_queued and any(movement.movement_axes(self.pressed_keys))
-            cancel_recovery = parry or move
+            cancel_recovery = parry or dash or move
             if elapsed < duration and not cancel_recovery:
                 self.frame = recovery_frame + int((elapsed - recovery_start) / self.ATTACK_RECOVERY_FRAME_TIME)
                 return None
@@ -328,7 +356,7 @@ class player:
             transition_time = recovery_start if cancel_recovery else duration
             delta_time = min(delta_time, max(0.0, self._animation_time - transition_time))
             self.attack_combo = (self.attack_combo + 1) % len(self.ATTACK_RECOVERY_START_FRAMES)
-            if self._attack_queued and not parry:
+            if self._attack_queued and not (parry or dash):
                 self._sync_movement()
                 self.chain_attack()
                 self._animation_time = delta_time
@@ -338,8 +366,17 @@ class player:
             self._sync_movement()
             if parry:
                 self._try_sword_skill(self.PARRY_SKILL_INDEX, self.start_parry)
+            elif dash:
+                self.start_dash()
             self._animation_time = delta_time
             return delta_time
+
+    def _begin_dash(self):
+        self._sync_movement()
+        axes = (self.move_x, self.move_y)
+        if axes == (0, 0):
+            axes = movement.FACING_AXES[self.dir]
+        self.dash.start(axes, self.dir)
 
     def resolve_flash_strike(self, can_travel, can_land):
         start = (self.x, self.y)

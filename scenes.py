@@ -122,6 +122,7 @@ class Scene:
         player.x, foot_y = self.arrival
         player.y = foot_y + player.FOOT_OFFSET_Y
         player.damage_popups.clear()
+        player.dash.afterimages.clear()
         player.hit_stop_remaining = 0.0
         player.hit_shake.reset()
         if self.camera is not None:
