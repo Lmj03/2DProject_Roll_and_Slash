@@ -5,6 +5,7 @@ from pico2d import clear_canvas, close_canvas, open_canvas, update_canvas
 import Player
 from lobby_map import CANVAS_HEIGHT, CANVAS_WIDTH
 from main_menu import MainMenu, MenuAction
+from save_game import SaveError, has_save, load_game
 from scene_manager import SceneManager
 
 
@@ -14,7 +15,7 @@ TARGET_FPS = 60
 def main():
     open_canvas(CANVAS_WIDTH, CANVAS_HEIGHT)
     try:
-        menu = MainMenu(CANVAS_WIDTH, CANVAS_HEIGHT)
+        menu = MainMenu(CANVAS_WIDTH, CANVAS_HEIGHT, save_available=has_save())
         manager = None
         previous_time = time.perf_counter()
 
@@ -29,6 +30,16 @@ def main():
                     break
                 if action == MenuAction.START:
                     manager = SceneManager(Player.player())
+                elif action == MenuAction.LOAD:
+                    try:
+                        state = load_game()
+                        candidate = SceneManager(Player.player())
+                        candidate.__setstate__(state)
+                        manager = candidate
+                    except SaveError:
+                        candidate = None
+                        menu.load_failed = True
+                if manager is not None:
                     menu = None
                     previous_time = time.perf_counter()
             elif not manager.advance(delta_time):

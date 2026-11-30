@@ -1,6 +1,9 @@
 
 # Created by https://www.gitignore.io/api/python,pycharm
 
+# Local game save files
+/saves/
+
 
 .idea/
 

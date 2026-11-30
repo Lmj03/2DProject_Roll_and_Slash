@@ -4,13 +4,14 @@ from random import random
 from pico2d import SDL_KEYDOWN, SDL_KEYUP, SDLK_1, SDLK_6, SDLK_LSHIFT, SDLK_a
 from transitions import Machine
 
-from buffs import BuffState
+from buffs import BUFF_DURATION, BUFF_SPECS, BuffState
 from camera import ScreenShake
 from damage_popups import POPUP_DURATION, add_damage_popup, update_damage_popups
 import player_movement as movement
 from flash_strike import FlashPath, find_flash_landing
 from player_dash import PlayerDash
 from player_rendering import DOWN_ATTACK_WIDTH_SCALE, PlayerRenderer
+from save_game import saved_int, saved_number
 
 
 class player:
@@ -61,6 +62,8 @@ class player:
     }
     DAMAGE_POPUP_TIME = POPUP_DURATION
     FOOT_OFFSET_Y = 36  # Distance below the center of an unscaled sprite.
+    SAVED_STATS = ('max_hp', 'base_attack_power', 'base_crit_chance', 'crit_damage_multiplier',
+                   'base_defense', 'base_move_speed')
 
     def __init__(self):
         self.max_hp = 100
@@ -120,6 +123,44 @@ class player:
             auto_transitions=False,
             after_state_change='_reset_animation',
         )
+
+    def __getstate__(self):
+        buff = self.buffs.active
+        return {
+            'stats': {name: getattr(self, name) for name in self.SAVED_STATS},
+            'hp': self.hp,
+            'position': (self.x, self.y),
+            'direction': self.dir,
+            'sword_stacks': tuple(self.sword_stacks),
+            'buff_dice_type': self.buff_dice_type,
+            'active_buff': (buff.kind, buff.face, buff.remaining) if buff else None,
+            'attack_combo': self.attack_combo,
+        }
+
+    def __setstate__(self, state):
+        stats = state['stats']
+        for name in self.SAVED_STATS:
+            setattr(self, name, saved_number(stats[name], 0, 1 if name == 'base_crit_chance' else float('inf')))
+        if self.max_hp <= 0:
+            raise ValueError('Saved max health must be positive.')
+        self.hp = saved_number(state['hp'], 0, self.max_hp)
+        x, y = state['position']
+        self.x, self.y = saved_number(x), saved_number(y)
+        self.dir = saved_int(state['direction'], 0, len(movement.FACING_AXES) - 1)
+        stacks = state['sword_stacks']
+        if len(stacks) != len(self.sword_max_stacks):
+            raise ValueError('Unexpected sword stack count.')
+        self.sword_stacks[:] = [saved_int(count, 0, cap) for count, cap in zip(stacks, self.sword_max_stacks)]
+        kind = state['buff_dice_type']
+        if kind not in BUFF_SPECS:
+            raise ValueError('Unknown saved buff die.')
+        self.buff_dice_type = kind
+        self.buffs.active = None
+        if state['active_buff'] is not None:
+            kind, face, duration = state['active_buff']
+            self.buffs.apply(kind, face)
+            self.buffs.active.remaining = saved_number(duration, 0, BUFF_DURATION)
+        self.attack_combo = saved_int(state['attack_combo'], 0, len(self.ATTACK_STARTUP_FRAMES) - 1)
 
     def take_damage(self, amount, *, attacker=None, apply_defense=False):
         """Apply damage with optional armor reduction and a parry target."""

@@ -49,3 +49,23 @@ class MapDoor:
             label = self.label if lock_message is None else lock_message
             color = (248, 237, 211) if lock_message is None else (232, 158, 126)
             DiceSlot._draw_label(self.font, label, x, y, color)
+
+
+
+class SaveDoor(MapDoor):
+    PROMPT = '[E] Save Game'
+    NOTICE_TIME = 1.75
+
+    def __init__(self, player, area):
+        super().__init__(player, area, self.PROMPT, destination=None)
+        self._notice_remaining = 0.0
+
+    def show_result(self, saved):
+        self.label = 'Game saved' if saved else 'Save failed'
+        self._notice_remaining = self.NOTICE_TIME
+
+    def update(self, delta_time):
+        if self._notice_remaining > 0:
+            self._notice_remaining = max(0.0, self._notice_remaining - delta_time)
+            if self._notice_remaining == 0:
+                self.label = self.PROMPT

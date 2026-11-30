@@ -17,7 +17,7 @@ from collision import can_walk_in_lobby
 from collision_debug import CollisionDebug
 from dice_ui import DiceRollUI
 from lobby_map import CANVAS_HEIGHT, CANVAS_WIDTH
-from map_door import MapDoor
+from map_door import MapDoor, SaveDoor
 from simulation import advance_simulation
 from skull_hound import SkullHound
 from talisman_statue import LandingWarning, TalismanStatue
@@ -117,6 +117,7 @@ class Scene:
     well: WellInteraction | None = None
     campfire: Campfire | None = None
     dummy: TrainingDummy | None = None
+    save_door: SaveDoor | None = None
 
     def enter(self, player):
         player.reset_inputs()
@@ -132,6 +133,8 @@ class Scene:
 
     def advance(self, player, dice_ui, delta_time):
         player.hit_shake.update(delta_time)
+        if self.save_door is not None:
+            self.save_door.update(delta_time)
         flash_pending = player.state == 'FLASH_STRIKE' and player.flash_path is None
         advance_simulation(player, dice_ui, delta_time, self.can_move, self.campfire,
                            self.dummy, enemies=self.enemies)
@@ -256,5 +259,7 @@ def create_lobby_scene(player, dice_ui):
     door = MapDoor(player, BoundingBox(*lobby_map.NORTH_DOOR_AREA), '[E] Enter Outer Fortress',
                    destination='outer_fortress')
     world.add(door, game_world.UI)
-    return Scene(world, lobby_map.NORTH_DOOR_RETURN, player.DOWN, doors=(door,),
-                 well=well, campfire=campfire, dummy=dummy)
+    save_door = SaveDoor(player, BoundingBox(*lobby_map.SOUTH_SAVE_AREA))
+    world.add(save_door, game_world.UI)
+    return Scene(world, lobby_map.NORTH_DOOR_RETURN, player.DOWN, doors=(door, save_door),
+                 well=well, campfire=campfire, dummy=dummy, save_door=save_door)

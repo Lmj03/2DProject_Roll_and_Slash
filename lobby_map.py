@@ -9,6 +9,7 @@ CANVAS_WIDTH, CANVAS_HEIGHT = _LAYOUT['map']['size']
 PLAYER_START = tuple(_LAYOUT['map']['entry'])
 NORTH_DOOR_AREA = tuple(_LAYOUT['doors']['north_door_area'])
 NORTH_DOOR_RETURN = tuple(_LAYOUT['doors']['north_door_return'])
+SOUTH_SAVE_AREA = tuple(_LAYOUT['doors']['south_save_area'])
 FOOT_RADIUS = 9
 
 CAMPFIRE_POSITION = tuple(_OBSTACLES['campfire']['position_world'])

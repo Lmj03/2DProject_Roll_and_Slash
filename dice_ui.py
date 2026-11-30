@@ -8,6 +8,8 @@ from pico2d import (
 )
 from sdl2 import SDL_SetTextureColorMod
 
+from save_game import saved_int, saved_number
+
 
 DICE_TYPES = {
     # Prefix, title, face scale. The attack face has less transparent padding.
@@ -49,6 +51,15 @@ class DiceSlot:
         self.cooldown_duration = cooldown
         self.cooldown_remaining = 0.0
         self.set_type(kind)
+
+    def __getstate__(self):
+        return self.face, self.cooldown_remaining, self.roll_elapsed
+
+    def __setstate__(self, state):
+        face, cooldown, elapsed = state
+        self.face = saved_int(face, 1, 6)
+        self.cooldown_remaining = saved_number(cooldown, 0, self.cooldown_duration)
+        self.roll_elapsed = None if elapsed is None else saved_number(elapsed, 0, self.ROLL_DURATION)
 
     def set_type(self, kind):
         if self.kind == kind:

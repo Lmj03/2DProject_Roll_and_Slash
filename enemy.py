@@ -8,6 +8,7 @@ from damage_popups import add_damage_popup, draw_damage_popups, update_damage_po
 from lobby_map import FOOT_RADIUS
 from player_attack_contact import HIT_FLASH_DURATION, PlayerAttackContact
 from player_movement import DOWN, LEFT, RIGHT, UP, move_position
+from save_game import saved_int, saved_number
 
 
 class Enemy:
@@ -42,6 +43,22 @@ class Enemy:
         self._player_contact = PlayerAttackContact()
         self.damage_font = load_font('asset/fonts/SourceCodePro-Bold.ttf', 16)
         self.shadow = load_image('asset/player_shadow.png')
+
+    @property
+    def save_key(self):
+        return type(self).__name__, self._patrol
+
+    def progress_state(self):
+        return self.hp, self.x, self.foot_y, self.facing, self._patrol_index
+
+    def restore_progress(self, state, can_move):
+        hp, x, y, facing, waypoint = state
+        self.hp = saved_number(hp, 0, self.MAX_HP)
+        x, y = saved_number(x), saved_number(y)
+        if self._in_patrol_area(x, y) and can_move(x, y):
+            self.x, self.foot_y = x, y
+            self.facing = saved_int(facing, 0, 3)
+            self._patrol_index = saved_int(waypoint, 0, max(0, len(self._patrol) - 1))
 
     @staticmethod
     def _screen_position(camera, x, y):
