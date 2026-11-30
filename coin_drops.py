@@ -2,11 +2,16 @@ from random import randint
 
 from pico2d import load_image
 
+from lobby_map import FOOT_RADIUS
 from save_game import saved_number
+
+
+COIN_SPRITE_PATH = 'asset/sangpyeong_tongbo_coin.png'
 
 
 class CoinDrops:
     DRAW_SIZE = 26
+    PICKUP_RADIUS = FOOT_RADIUS + DRAW_SIZE / 2
     OFFSETS = ((0, 0), (26, -4), (-26, -4), (0, 26), (0, -26),
                (21, 21), (-21, 21), (21, -21), (-21, -21))
 
@@ -28,6 +33,17 @@ class CoinDrops:
                 return
         self.positions.extend([(x, foot_y)] * remaining)
 
+    def collect_at(self, x, foot_y):
+        radius_squared = self.PICKUP_RADIUS ** 2
+        remaining = []
+        for coin_x, coin_y in self.positions:
+            touching = (coin_x - x) ** 2 + (coin_y - foot_y) ** 2 <= radius_squared
+            if not touching or not self.can_walk((x + coin_x) / 2, (foot_y + coin_y) / 2):
+                remaining.append((coin_x, coin_y))
+        count = len(self.positions) - len(remaining)
+        self.positions[:] = remaining
+        return count
+
     def restore(self, positions):
         self.positions.clear()
         for x, foot_y in positions:
@@ -39,7 +55,7 @@ class CoinDrops:
         if not self.positions:
             return
         if self.image is None:
-            self.image = load_image('asset/sangpyeong_tongbo_coin.png')
+            self.image = load_image(COIN_SPRITE_PATH)
         for x, foot_y in self.positions:
             if camera is not None:
                 x, foot_y = camera.project(x, foot_y)

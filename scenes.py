@@ -101,6 +101,7 @@ def add_hud(world, player, dice_ui):
     health_bar = ui.HealthBar(player)
     world.add(health_bar, game_world.UI)
     world.add(ui.DashCooldown(player, health_bar, dice_ui.cooldown_mask), game_world.UI)
+    world.add(ui.CoinCounter(player, health_bar.frame, left=32, top=CANVAS_HEIGHT - 32), game_world.UI)
     world.add(ui.SwordStackBar(player, right=CANVAS_WIDTH - 32), game_world.UI)
     world.add(ui.BuffStatusBar(player, duration_mask=dice_ui.cooldown_mask), game_world.UI)
     world.add(dice_ui, game_world.UI)
@@ -145,7 +146,7 @@ class Scene:
             self.save_door.update(delta_time)
         flash_pending = player.state == 'FLASH_STRIKE' and player.flash_path is None
         advance_simulation(player, dice_ui, delta_time, self.can_move, self.campfire,
-                           self.dummy, enemies=self.enemies)
+                           self.dummy, enemies=self.enemies, coin_drops=self.coin_drops)
         if self.camera is not None:
             self.camera.follow(player.x, player.y, delta_time, snap=flash_pending and delta_time > 0)
 

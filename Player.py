@@ -68,6 +68,7 @@ class player:
     def __init__(self):
         self.max_hp = 100
         self.hp = self.max_hp
+        self.coin_count = 0
         self.hit_flash_remaining = 0.0
         self.hit_stop_remaining = 0.0
         self._last_hit_feedback_attack_id = None
@@ -129,6 +130,7 @@ class player:
         return {
             'stats': {name: getattr(self, name) for name in self.SAVED_STATS},
             'hp': self.hp,
+            'coin_count': self.coin_count,
             'position': (self.x, self.y),
             'direction': self.dir,
             'sword_stacks': tuple(self.sword_stacks),
@@ -144,6 +146,7 @@ class player:
         if self.max_hp <= 0:
             raise ValueError('Saved max health must be positive.')
         self.hp = saved_number(state['hp'], 0, self.max_hp)
+        self.coin_count = saved_int(state.get('coin_count', 0), 0, 2**63 - 1)
         x, y = state['position']
         self.x, self.y = saved_number(x), saved_number(y)
         self.dir = saved_int(state['direction'], 0, len(movement.FACING_AXES) - 1)

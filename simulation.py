@@ -5,7 +5,7 @@ COMBAT_STEP = 1.0 / 60.0
 
 
 def advance_simulation(player, dice_ui, delta_time, can_move=can_walk_in_lobby, campfire=None, dummy=None,
-                       *, targets=(), enemies=()):
+                       *, targets=(), enemies=(), coin_drops=None):
     enemies = tuple(enemies)
     combat_targets = (*targets, *enemies)
     if dummy is not None:
@@ -34,7 +34,7 @@ def advance_simulation(player, dice_ui, delta_time, can_move=can_walk_in_lobby, 
                 continue
         # Bound movement during contact checks, including slow frames and speed buffs.
         step = min(remaining, campfire.SIMULATION_STEP) if campfire is not None else remaining
-        if combat_targets:
+        if combat_targets or (coin_drops is not None and coin_drops.positions):
             step = min(step, COMBAT_STEP)
         for slot in (dice_ui.sword, dice_ui.buff):
             if slot.roll_elapsed is not None:
@@ -51,4 +51,6 @@ def advance_simulation(player, dice_ui, delta_time, can_move=can_walk_in_lobby, 
         if campfire is not None:
             campfire.update(step)
             campfire.apply_damage(step, player)
+        if coin_drops is not None and coin_drops.positions and player.hp > 0:
+            player.coin_count += coin_drops.collect_at(player.x, player.y - player.FOOT_OFFSET_Y)
         remaining = max(0.0, remaining - step)

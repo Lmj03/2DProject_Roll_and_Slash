@@ -2,6 +2,7 @@ from ctypes import byref, c_int
 from math import ceil
 
 from buffs import BUFF_SPECS
+from coin_drops import COIN_SPRITE_PATH
 from damage_popups import format_health_value
 from dice_ui import draw_cooldown_mask
 
@@ -60,6 +61,33 @@ class HealthBar:
         y = fill_bottom + fill_height / 2
         self.font.draw(x + 1, y - 1, text, (25, 17, 15))
         self.font.draw(x, y, text, (248, 237, 211))
+
+
+class CoinCounter:
+    HEIGHT = 38
+    ICON_SIZE = 28
+    PADDING = 8
+
+    def __init__(self, player, frame, *, left, top):
+        self.player = player
+        self.frame = frame
+        self.left = left
+        self.top = top
+        self.icon = load_image(COIN_SPRITE_PATH)
+        self.font = load_font('asset/fonts/SourceCodePro-Bold.ttf', 19)
+
+    def draw(self):
+        text = f'{self.player.coin_count:,}'
+        text_width = c_int()
+        TTF_SizeUTF8(self.font.font, text.encode('utf-8'), byref(text_width), None)
+        text_x = self.left + self.ICON_SIZE + 2 * self.PADDING
+        width = max(96, text_x - self.left + text_width.value + self.PADDING)
+        y = self.top - self.HEIGHT / 2
+
+        self.frame.draw(self.left + width / 2, y, width, self.HEIGHT)
+        self.icon.draw(self.left + self.PADDING + self.ICON_SIZE / 2, y, self.ICON_SIZE, self.ICON_SIZE)
+        self.font.draw(text_x + 1, y - 1, text, (20, 14, 12))
+        self.font.draw(text_x, y, text, (248, 221, 177))
 
 
 class DashCooldown:
