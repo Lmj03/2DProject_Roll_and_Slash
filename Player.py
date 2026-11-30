@@ -20,6 +20,8 @@ class player:
     RUN_FRAME_TIME = 0.02
     ATTACK_FRAME_TIME = 0.05
     ATTACK_FRAME_COUNT = 10
+    ATTACK_STARTUP_FRAMES = (5, 0, 7)  # Frames before the first hit of each swing.
+    ATTACK_STARTUP_FRAME_TIME = 0.03
     ATTACK_RECOVERY_START_FRAMES = (9, 7, 9)  # First frame after the last active frame of each swing.
     ATTACK_RECOVERY_FRAME_TIME = 0.02
     SWORD_SKILL_TIMINGS = {
@@ -33,6 +35,7 @@ class player:
     }
     ATTACK_STATES = ('ATTACK', *SWORD_SKILL_TIMINGS)
     DASH_CHOP_DISTANCE = 96.0  # World pixels on open ground.
+    PARRY_SKILL_INDEX = 3
     PARRY_ACTIVE_FRAMES = (1, 2)
     PARRY_STUN_DURATION = 1.0
     SPIN_DURATION = 2.0
@@ -82,6 +85,7 @@ class player:
         self._animation_time = 0.0
         self._attack_key_down = False
         self._attack_queued = False
+        self._parry_queued = False
         self.attack_combo = 0
         self.attack_id = 0
         self.flash_path = None
@@ -169,6 +173,7 @@ class player:
         self.frame = 0
         self._animation_time = 0.0
         self._attack_queued = False
+        self._parry_queued = False
         if self.state in self.ATTACK_STATES:
             self.attack_id += 1
         self.flash_path = None
@@ -177,6 +182,7 @@ class player:
         self.pressed_keys.clear()
         self._attack_key_down = False
         self._attack_queued = False
+        self._parry_queued = False
         self._sync_movement()
 
     def handle_events(self, event):
@@ -196,11 +202,14 @@ class player:
 
         if event.type == SDL_KEYDOWN and SDLK_1 <= event.key <= SDLK_6:
             index = event.key - SDLK_1
+            if index == self.PARRY_SKILL_INDEX and self.state == 'ATTACK':
+                self._parry_queued = True
+                return
             skill_starters = {
                 0: self.start_quick_thrust,
                 1: self.start_horizontal_slash,
                 2: self.start_dash_chop,
-                3: self.start_parry,
+                self.PARRY_SKILL_INDEX: self.start_parry,
                 4: self.start_sword_spin,
                 5: self.start_flash_strike,
             }
@@ -219,14 +228,14 @@ class player:
             return
         self._sync_movement()
 
+    def _can_use_sword_skill(self, index):
+        return self.ALLOW_SKILLS_WITHOUT_STACKS or self.sword_stacks[index] > 0
+
     def _try_sword_skill(self, index, start_skill):
-        if self.state not in ('IDLE', 'RUN'):
-            return
-        stacks = self.sword_stacks[index]
-        if stacks <= 0 and not self.ALLOW_SKILLS_WITHOUT_STACKS:
+        if self.state not in ('IDLE', 'RUN') or not self._can_use_sword_skill(index):
             return
         start_skill()
-        if stacks > 0:
+        if self.sword_stacks[index] > 0:
             self.sword_stacks[index] -= 1
 
     def _sync_movement(self):
@@ -260,10 +269,10 @@ class player:
     def _update_motion(self, delta_time, can_move):
         self._animation_time += delta_time
         if self.state == 'ATTACK':
-            delta_time = self._advance_normal_attack()
+            delta_time = self._advance_normal_attack(delta_time)
             if delta_time is None:
                 return
-        elif self.state in self.SWORD_SKILL_TIMINGS:
+        if self.state in self.SWORD_SKILL_TIMINGS:
             frame_time, frame_count = self.SWORD_SKILL_TIMINGS[self.state]
             if self.state == 'DASH_CHOP':
                 self._advance_dash_chop(delta_time, frame_time, can_move)
@@ -293,32 +302,44 @@ class player:
         self._animation_time %= frame_time * frame_count
         self.frame = int((self._animation_time + self.ANIMATION_EPSILON) / frame_time) % frame_count
 
-    def _advance_normal_attack(self):
+    def _advance_normal_attack(self, delta_time):
         while True:
+            startup_frames = self.ATTACK_STARTUP_FRAMES[self.attack_combo]
             recovery_frame = self.ATTACK_RECOVERY_START_FRAMES[self.attack_combo]
-            recovery_start = recovery_frame * self.ATTACK_FRAME_TIME
-            recovery_count = self.ATTACK_FRAME_COUNT - recovery_frame
-            duration = recovery_start + recovery_count * self.ATTACK_RECOVERY_FRAME_TIME
+            startup_end = startup_frames * self.ATTACK_STARTUP_FRAME_TIME
+            recovery_start = startup_end + (recovery_frame - startup_frames) * self.ATTACK_FRAME_TIME
+            duration = recovery_start + (self.ATTACK_FRAME_COUNT - recovery_frame) * self.ATTACK_RECOVERY_FRAME_TIME
             elapsed = self._animation_time + self.ANIMATION_EPSILON
-            if elapsed < recovery_start:
-                self.frame = int(elapsed / self.ATTACK_FRAME_TIME)
+            if elapsed < startup_end:
+                self.frame = int(elapsed / self.ATTACK_STARTUP_FRAME_TIME)
                 return None
-            if elapsed < duration:
+            if elapsed < recovery_start:
+                self.frame = startup_frames + int((elapsed - startup_end) / self.ATTACK_FRAME_TIME)
+                return None
+
+            parry = self._parry_queued and self._can_use_sword_skill(self.PARRY_SKILL_INDEX)
+            move = not self._attack_queued and any(movement.movement_axes(self.pressed_keys))
+            cancel_recovery = parry or move
+            if elapsed < duration and not cancel_recovery:
                 self.frame = recovery_frame + int((elapsed - recovery_start) / self.ATTACK_RECOVERY_FRAME_TIME)
                 return None
 
-            remaining = max(0.0, self._animation_time - duration)
+            # A cancel typed during recovery takes effect now. Only carry time from this update.
+            transition_time = recovery_start if cancel_recovery else duration
+            delta_time = min(delta_time, max(0.0, self._animation_time - transition_time))
             self.attack_combo = (self.attack_combo + 1) % len(self.ATTACK_RECOVERY_START_FRAMES)
-            if not self._attack_queued:
-                self.stop_attack()
+            if self._attack_queued and not parry:
                 self._sync_movement()
-                self._animation_time = remaining
-                return remaining
+                self.chain_attack()
+                self._animation_time = delta_time
+                continue
 
-            # Carry the remaining time into a fresh swing, including on a slow frame.
+            self.stop_attack()
             self._sync_movement()
-            self.chain_attack()
-            self._animation_time = remaining
+            if parry:
+                self._try_sword_skill(self.PARRY_SKILL_INDEX, self.start_parry)
+            self._animation_time = delta_time
+            return delta_time
 
     def resolve_flash_strike(self, can_travel, can_land):
         start = (self.x, self.y)

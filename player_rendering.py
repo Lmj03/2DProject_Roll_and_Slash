@@ -26,10 +26,13 @@ class SpriteFrame:
     mirror_left: bool = True
     offset: tuple = (0, 0)
     column: int | None = None
+    height_scale: float = 1.0
 
 
 class PlayerRenderer:
     DRAW_SCALE = 1.2
+    BASIC_ATTACK_EXTRA_REACH = 20  # Maximum additional forward reach in world pixels.
+    BASIC_ATTACK_MAX_TRAIL_STRETCH = 0.35
     DASH_CHOP_TRAIL_ADVANCE = 20  # Display pixels.
     FLASH_TRAIL_CELL = (320, 64)
     FLASH_TRAIL_HEIGHT = 80  # Display pixels.
@@ -177,11 +180,7 @@ class PlayerRenderer:
     def _trail_frame(self, player):
         width, height = self._trail_cell_size(player.dir, player.state.lower())
         if player.state == 'ATTACK':
-            direction = RIGHT if player.dir == LEFT else player.dir
-            _, trail = self.attack_sheets[direction]
-            scale = DOWN_ATTACK_WIDTH_SCALE if direction == DOWN else 1
-            return SpriteFrame(trail, row=player.attack_combo, width=width, height=height,
-                               width_scale=scale)
+            return self._basic_attack_trail(player, width, height)
         if player.state in self.PARRY_COLUMNS:
             _, trail = self.parry_sheets[player.dir]
             column = self.PARRY_COLUMNS[player.state][player.frame]
@@ -198,12 +197,37 @@ class PlayerRenderer:
             offset = (dx * distance, dy * distance)
         return SpriteFrame(trail, width=width, height=height, mirror_left=False, offset=offset)
 
+    def _basic_attack_trail(self, player, width, height):
+        direction = RIGHT if player.dir == LEFT else player.dir
+        _, trail = self.attack_sheets[direction]
+        width_scale = DOWN_ATTACK_WIDTH_SCALE if direction == DOWN else 1.0
+        local = self._bounds_by_image[trail][player.attack_combo][player.frame]
+        if local is None:
+            return SpriteFrame(trail, row=player.attack_combo, width=width, height=height,
+                               width_scale=width_scale)
+
+        left, bottom, right, top = local
+        dx, dy = FACING_AXES[player.dir]
+        if dx:
+            cell_size, length, rear = width, right - left, left
+        else:
+            cell_size, length = height, top - bottom
+            rear = bottom if dy > 0 else height - top
+
+        # Anchor the stretch at the rear of the visible trail, measured along the facing axis.
+        stretch = min(self.BASIC_ATTACK_MAX_TRAIL_STRETCH,
+                      self.BASIC_ATTACK_EXTRA_REACH / (length * self.DRAW_SCALE))
+        shift = (cell_size / 2 - rear) * stretch
+        return SpriteFrame(trail, row=player.attack_combo, width=width, height=height,
+                           width_scale=width_scale + abs(dx) * stretch, height_scale=1 + abs(dy) * stretch,
+                           offset=(dx * shift, dy * shift))
+
     def _placement(self, player, sprite):
         offset_x, offset_y = sprite.offset
         x = player.x + offset_x * self.DRAW_SCALE
         y = player.y + player.FOOT_OFFSET_Y * (self.DRAW_SCALE - 1) + offset_y * self.DRAW_SCALE
         w = round(sprite.width * self.DRAW_SCALE * sprite.width_scale)
-        h = round(sprite.height * self.DRAW_SCALE)
+        h = round(sprite.height * self.DRAW_SCALE * sprite.height_scale)
         mirror = sprite.mirror_left and player.dir == LEFT
         return x, y, w, h, mirror
 
