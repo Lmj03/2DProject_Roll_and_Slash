@@ -157,15 +157,16 @@ def create_outer_fortress_scene(player, dice_ui):
                     for area, route in outer_fortress.WRAITH_PATROLS)
     hounds = tuple(SkullHound(route[0], patrol=route, patrol_area=area)
                    for area, route in outer_fortress.HOUND_PATROLS)
-    route = outer_fortress.STATUE_PATROL
-    statue = TalismanStatue(route[0], patrol=route, patrol_area=outer_fortress.EAST_COURT)
-    enemies = (*wraiths, *hounds, statue)
+    statues = tuple(TalismanStatue(route[0], patrol=route, patrol_area=area)
+                    for area, route in outer_fortress.STATUE_PATROLS)
+    enemies = (*wraiths, *hounds, *statues)
 
     gallery_door = MapDoor(player, outer_fortress.GALLERY_EXIT_AREA, '[E] Enter Talisman Gallery',
                            destination='talisman_gallery', camera=camera,
                            locked_label=lambda: remaining_enemies_label(enemies))
     world.add(MapBackground('stage_01_outer_fortress.png', outer_fortress.SIZE), game_world.BACKGROUND)
-    world.add(LandingWarning(statue), game_world.BACKGROUND)
+    for statue in statues:
+        world.add(LandingWarning(statue), game_world.BACKGROUND)
     for enemy in enemies:
         world.add(enemy, game_world.OBJECTS, foot_y=lambda enemy=enemy: enemy.foot_y)
     world.add(player, game_world.OBJECTS, foot_y=lambda: player.y - player.FOOT_OFFSET_Y)

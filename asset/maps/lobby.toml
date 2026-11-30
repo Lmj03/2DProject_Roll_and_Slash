@@ -1,0 +1,62 @@
+# World positions use full-size pixels, with (0, 0) at the bottom left.
+# Image origins, collision polygons, ellipses and depth_y use full-size pixels from the top left.
+[map]
+size = [1500, 700]
+entry = [750, 150]
+
+[doors]
+north_door_area = [694, 459, 806, 504]
+north_door_return = [750, 428]
+
+[collision]
+walkable = [
+    [0, 248], [650, 248], [660, 190], [840, 190], [850, 248],
+    [1128, 248], [1215, 282], [1380, 295], [1462, 320], [1462, 374],
+    [1405, 443], [1368, 492], [1310, 561], [1248, 618], [881, 618],
+    [862, 694], [637, 694], [618, 618], [237, 618], [175, 562],
+    [100, 538], [0, 482],
+]
+wall_polygons = [
+    [[0, 238], [171, 238], [181, 479], [175, 514], [143, 532], [0, 455]],
+    [[161, 238], [411, 238], [419, 378], [406, 395], [383, 406], [357, 388], [357, 372], [211, 440], [176, 463]],
+]
+
+# Ellipse order: [center_x, center_y, radius_x, radius_y].
+[obstacles.well]
+ellipse = [1095, 384, 149, 94]
+interaction_margin = 54
+prompt_world = [1095, 278]
+
+[obstacles.anvil]
+ellipse = [307, 431, 30, 19]
+sprite = "forge_anvil"
+image_origin = [271, 358]
+
+[obstacles.barrel]
+ellipse = [197, 485, 18, 24]
+
+[obstacles.campfire]
+position_world = [1250, 145]
+damage_radii = [45, 28]
+
+[obstacles.training_dummy]
+position_world = [335, 138]
+
+[obstacles.forge_pillar_left]
+sprite = "forge_pillar_left"
+image_origin = [105, 272]
+depth_y = 507
+
+[obstacles.forge_pillar_right]
+sprite = "forge_pillar_right"
+image_origin = [357, 192]
+depth_y = 387
+
+[layers]
+background = [
+    { sprite = "lobby_background", image_origin = [0, 0] },
+    { sprite = "forge_floor", image_origin = [0, 156] },
+]
+foreground = [
+    { sprite = "forge_roof", image_origin = [0, 0] },
+]

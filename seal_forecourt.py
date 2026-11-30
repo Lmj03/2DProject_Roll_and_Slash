@@ -1,66 +1,24 @@
-from bounding_box import BoundingBox
 from collision import _polygon_location
+from map_layout import depth_sprite_placement, load_layout, patrol_areas, patrol_routes, points
 
 
-SIZE = 2800, 1600
-ENTRY = 380, 160  # Foot position just outside the lower-left gate.
+_LAYOUT = load_layout('stage_03_seal_forecourt')
+_AREAS = patrol_areas(_LAYOUT)
+_OBSTACLES = _LAYOUT['obstacles']
 
-# Patrol zones progress from the entry, around the seal, to the boss stairs.
-ENTRY_COURT = BoundingBox(470, 275, 1090, 720)
-SEAL_COURT = BoundingBox(1050, 325, 2410, 955)
-BOSS_APPROACH = BoundingBox(980, 930, 2210, 1240)
+SIZE = tuple(_LAYOUT['map']['size'])
+ENTRY = tuple(_LAYOUT['map']['entry'])
 
-WRAITH_PATROLS = (
-    (ENTRY_COURT, ((620, 385), (740, 385), (740, 470), (620, 470))),
-    (ENTRY_COURT, ((840, 590), (990, 590), (990, 675), (840, 675))),
-    (SEAL_COURT, ((1250, 500), (1400, 500), (1400, 595), (1250, 595))),
-    (SEAL_COURT, ((1570, 560), (1730, 560), (1730, 650), (1570, 650))),
-    (BOSS_APPROACH, ((1130, 985), (1250, 985), (1250, 1040), (1130, 1040))),
-    (BOSS_APPROACH, ((1440, 1000), (1520, 1000), (1520, 1075), (1440, 1075))),
-    (BOSS_APPROACH, ((1740, 980), (1840, 980), (1840, 1040), (1740, 1040))),
-)
-HOUND_PATROLS = (
-    (ENTRY_COURT, ((620, 600), (790, 600), (790, 695), (620, 695))),
-    (SEAL_COURT, ((1130, 365), (1270, 365), (1270, 425), (1130, 425))),
-    (SEAL_COURT, ((1930, 620), (2090, 620), (2090, 720), (1930, 720))),
-    (BOSS_APPROACH, ((1295, 940), (1370, 940), (1370, 980), (1295, 980))),
-    (BOSS_APPROACH, ((1895, 945), (1990, 945), (1990, 995), (1895, 995))),
-)
-STATUE_PATROLS = (
-    (ENTRY_COURT, ((960, 390), (1030, 390), (1030, 475), (960, 475))),
-    (SEAL_COURT, ((1160, 790), (1215, 790), (1215, 875), (1160, 875))),
-    (SEAL_COURT, ((1830, 790), (1765, 790), (1765, 875), (1830, 875))),
-    (BOSS_APPROACH, ((1575, 990), (1635, 990), (1635, 1055), (1575, 1055))),
-)
+ENTRY_COURT = _AREAS['entry_court']
+SEAL_COURT = _AREAS['seal_court']
+BOSS_APPROACH = _AREAS['boss_approach']
+WRAITH_PATROLS = patrol_routes(_LAYOUT, _AREAS, 'armored_wraith')
+HOUND_PATROLS = patrol_routes(_LAYOUT, _AREAS, 'skull_hound')
+STATUE_PATROLS = patrol_routes(_LAYOUT, _AREAS, 'talisman_statue')
 
-
-# Trace the courtyard and stairways on a half-size image with a top-left origin.
-WALKABLE = tuple((x * 2, y * 2) for x, y in (
-    (109, 434), (118, 378), (137, 338), (162, 304), (196, 270),
-    (237, 250), (271, 231), (315, 219), (384, 214), (432, 205),
-    (495, 206), (523, 232), (548, 254), (568, 234), (579, 207),
-    (611, 199), (630, 181), (646, 174), (856, 174), (872, 190),
-    (893, 202), (929, 207), (948, 255), (969, 246), (996, 216),
-    (1047, 204), (1101, 218), (1164, 236), (1223, 269), (1270, 292),
-    (1310, 321), (1330, 372), (1341, 427), (1340, 482), (1341, 537),
-    (1323, 574), (1291, 612), (1245, 642), (1207, 656), (1176, 685),
-    (1126, 696), (1060, 702), (999, 708), (938, 715), (866, 720),
-    (797, 718), (737, 718), (675, 712), (604, 707), (538, 705),
-    (479, 699), (447, 683), (399, 692), (353, 706), (302, 729),
-    (251, 754), (203, 772), (155, 781), (116, 765), (91, 739),
-    (101, 719), (98, 704), (106, 690), (128, 677), (156, 665),
-    (175, 667), (185, 693), (209, 687), (229, 652), (256, 623),
-    (282, 603), (282, 564), (260, 526), (223, 503), (193, 480),
-    (148, 462),
-))
-LANTERN_FOOTPRINTS = tuple(tuple((x * 2, y * 2) for x, y in footprint) for footprint in (
-    ((434, 278), (438, 263), (449, 251), (480, 245), (497, 247), (491, 269), (487, 280)),
-    ((1012, 279), (1010, 259), (1015, 247), (1044, 243), (1067, 249), (1074, 265), (1073, 280)),
-))
-LANTERN_SPRITES = (
-    ('stage_03_lantern_left.png', 850, 300, SIZE[1] - 526),
-    ('stage_03_lantern_right.png', 1985, 300, SIZE[1] - 526),
-)
+WALKABLE = points(_LAYOUT['collision']['walkable'])
+LANTERN_FOOTPRINTS = tuple(points(obstacle['footprint']) for obstacle in _OBSTACLES.values())
+LANTERN_SPRITES = tuple(depth_sprite_placement(obstacle, SIZE[1]) for obstacle in _OBSTACLES.values())
 
 
 def can_walk(x, foot_y):

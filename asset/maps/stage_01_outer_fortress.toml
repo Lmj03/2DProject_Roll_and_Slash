@@ -1,0 +1,61 @@
+# World positions use full-size pixels, with (0, 0) at the bottom left.
+# Image origins, collision polygons, ellipses and depth_y use full-size pixels from the top left.
+[map]
+size = [2400, 1100]
+entry = [172, 300]
+
+[doors]
+return_area = [25, 258, 110, 315]
+gallery_exit_area = [2138, 515, 2265, 614]
+
+[collision]
+walkable = [
+    [0, 778], [88, 766], [246, 716], [332, 656], [330, 544],
+    [358, 452], [408, 410], [514, 374], [954, 366], [970, 398],
+    [978, 658], [954, 694], [978, 728], [1020, 736], [1044, 718],
+    [1046, 680], [1050, 638], [1060, 602], [1072, 568], [1088, 534],
+    [1110, 502], [1136, 464], [1120, 362], [1160, 312], [1236, 276],
+    [1794, 264], [1902, 284], [1964, 346], [2002, 468], [2034, 532],
+    [2096, 544], [2118, 494], [2160, 478], [2258, 510], [2280, 534],
+    [2268, 572], [2254, 644], [2202, 748], [2150, 802], [2032, 858],
+    [1934, 894], [1626, 904], [1408, 906], [1322, 878], [1276, 840],
+    [1258, 798], [1242, 766], [1232, 738], [1164, 710], [1166, 748],
+    [1146, 780], [1136, 818], [1164, 898], [1062, 906], [478, 900],
+    [416, 864], [342, 814], [232, 816], [112, 846], [0, 848],
+]
+
+# Gate pier collision is included in the walkable boundary.
+[obstacles.gate_pier_left]
+sprite = "stage_01_gate_left_pier.png"
+image_origin = [927, 559]
+depth_y = 707
+
+[obstacles.gate_pier_right]
+sprite = "stage_01_gate_right_pier.png"
+image_origin = [1173, 569]
+depth_y = 781
+
+[obstacles.gate_lintel]
+sprite = "stage_01_gate_foreground.png"
+image_origin = [950, 392]
+
+# Patrol area order: [left, bottom, right, top]. The first waypoint is the spawn point.
+[patrol_areas]
+west_court = [342, 200, 1040, 736]
+east_court = [1240, 190, 2245, 841]
+
+[patrols]
+armored_wraith = [
+    { area = "west_court", waypoints = [[421, 458], [421, 583], [490, 583], [490, 458]] },
+    { area = "west_court", waypoints = [[650, 335], [880, 335], [880, 412], [650, 412]] },
+    { area = "east_court", waypoints = [[1590, 532], [1770, 532], [1770, 735], [1450, 735], [1450, 532]] },
+    { area = "east_court", waypoints = [[1360, 360], [1610, 360], [1610, 446], [1360, 446]] },
+    { area = "east_court", waypoints = [[2090, 350], [2150, 350], [2150, 438], [2090, 438]] },
+]
+skull_hound = [
+    { area = "west_court", waypoints = [[771, 510], [825, 510], [825, 650], [545, 650], [545, 510]] },
+    { area = "east_court", waypoints = [[1870, 383], [2025, 383], [2025, 565], [1820, 565], [1820, 383]] },
+]
+talisman_statue = [
+    { area = "east_court", waypoints = [[1920, 670], [1920, 725], [1835, 725], [1835, 620], [1920, 620]] },
+]
