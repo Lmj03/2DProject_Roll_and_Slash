@@ -4,7 +4,7 @@ running = True
 
 Player_dir = 0 # 
 
-def handle_events(player, dice_ui=None, well=None, *, doors=()):
+def handle_events(player, well=None, *, doors=()):
     global running
     events = get_events()
     door_requested = False
@@ -19,5 +19,5 @@ def handle_events(player, dice_ui=None, well=None, *, doors=()):
             break
         elif door_requested or any(door.handle_event(event) for door in doors):
             door_requested = True
-        elif dice_ui is None or not dice_ui.handle_event(event):
+        else:
             player.handle_events(event)

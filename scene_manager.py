@@ -22,6 +22,7 @@ class SceneManager:
 
     def _start_run(self):
         player = self.player
+        player.in_lobby = True
         player.x, player.y = PLAYER_START
         self.dice_ui = DiceRollUI(player, right=CANVAS_WIDTH - 32, top=CANVAS_HEIGHT - 32)
         self._scenes = {
@@ -113,7 +114,7 @@ class SceneManager:
 
         scene = self.current
         menu_was_open = scene.well is not None and scene.well.menu.is_open
-        key_handle_events.handle_events(self.player, self.dice_ui, scene.well, doors=scene.doors)
+        key_handle_events.handle_events(self.player, scene.well, doors=scene.doors)
         if not key_handle_events.running:
             return False
 
@@ -127,6 +128,8 @@ class SceneManager:
                 door.show_result(True)
         elif door is not None:
             self.current = self._scenes[door.destination]
+            self.player.in_lobby = door.destination == 'lobby'
+            self.dice_ui.set_enabled(not self.player.in_lobby)
             self.current.enter(self.player)
             self._furthest_stage = max(self._furthest_stage, self.STAGES.index(door.destination))
         else:

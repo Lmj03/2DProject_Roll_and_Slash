@@ -47,8 +47,6 @@ class player:
     FLASH_STRIKE_HALF_WIDTH = 22.0
     FLASH_STRIKE_DAMAGE_MULTIPLIER = 3.0
     DASH_CHOP_MOVE_FRAMES = (2, 4)  # Start moving on frame 2 and plant the feet on frame 4.
-    # Temporary animation preview mode. Keep enabled until removal is requested.
-    ALLOW_SKILLS_WITHOUT_STACKS = True
     ANIMATION_EPSILON = 1e-9  # Tolerance for floating-point frame boundaries.
     HIT_FLASH_TIME = 0.16
     DEFENSE_DAMAGE_SCALE = 100.0
@@ -83,6 +81,7 @@ class player:
         # Skill order: thrust, sweep, dash, counter, spin, flash. Caps are provisional.
         self.sword_max_stacks = (5, 4, 3, 3, 2, 2)
         self.sword_stacks = [0] * 6
+        self.in_lobby = True
         self.buff_dice_type = 'attack'
         self.x = 400
         self.y = 300
@@ -167,6 +166,7 @@ class player:
 
     def revive(self):
         self.hp = self.max_hp
+        self.sword_stacks[:] = [0] * len(self.sword_stacks)
         self.machine.set_state('IDLE')
         self.reset_inputs()
         self._reset_animation()
@@ -195,6 +195,8 @@ class player:
             amount *= scale / (scale + max(0.0, self.defense))
         damage = min(self.hp, amount)
         self.hp = max(0, self.hp - damage)
+        if self.hp == 0:
+            self.sword_stacks[:] = [0] * len(self.sword_stacks)
         self.hit_flash_remaining = self.HIT_FLASH_TIME
         add_damage_popup(self.damage_popups, damage, self.x, self.y + 55, self.DAMAGE_POPUP_TIME)
         return damage
@@ -302,13 +304,13 @@ class player:
         self._sync_movement()
 
     def _can_use_sword_skill(self, index):
-        return self.ALLOW_SKILLS_WITHOUT_STACKS or self.sword_stacks[index] > 0
+        return self.in_lobby or self.sword_stacks[index] > 0
 
     def _try_sword_skill(self, index, start_skill):
         if self.state not in ('IDLE', 'RUN') or not self._can_use_sword_skill(index):
             return
         start_skill()
-        if self.sword_stacks[index] > 0:
+        if not self.in_lobby:
             self.sword_stacks[index] -= 1
 
     def _sync_movement(self):

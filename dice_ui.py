@@ -2,10 +2,7 @@ import random
 from math import ceil
 from ctypes import byref, c_int
 
-from pico2d import (
-    SDL_BUTTON_LEFT, SDL_KEYDOWN, SDL_KEYUP, SDL_MOUSEBUTTONDOWN,
-    SDLK_f, SDLK_r, TTF_SizeUTF8, get_canvas_height,
-)
+from pico2d import TTF_SizeUTF8
 from sdl2 import SDL_SetTextureColorMod
 
 from asset_manager import load_font, load_image
@@ -44,7 +41,7 @@ class DiceSlot:
     ROLL_FRAME_TIME = 0.03
     ROLL_DURATION = 0.72
 
-    def __init__(self, kind, left, bottom, key_name, *, cooldown=0.0):
+    def __init__(self, kind, left, bottom, key_name=None, *, cooldown=0.0):
         self.kind = None
         self.left = left
         self.bottom = bottom
@@ -115,7 +112,7 @@ class DiceSlot:
                 label = f'{seconds:.1f}s'
                 color = (198, 183, 151)
             else:
-                label = f'[{self.key_name}] ROLL'
+                label = 'AUTO' if self.key_name is None else f'[{self.key_name}] ROLL'
                 color = (248, 237, 211)
         else:
             image = self.animation
@@ -152,33 +149,24 @@ class DiceRollUI:
 
     def __init__(self, player, right, top):
         self.player = player
+        self.enabled = False
         self.frame = load_image('asset/dice_slot_frame.png')
         self.cooldown_mask = load_image('asset/dice_cooldown_mask.png')
         self.font = load_font(14)
         bottom = top - DiceSlot.HEIGHT
         left = right - DiceSlot.WIDTH * 2 - self.GAP
-        self.sword = DiceSlot('sword', left, bottom, 'R', cooldown=self.SWORD_COOLDOWN)
+        self.sword = DiceSlot('sword', left, bottom, cooldown=self.SWORD_COOLDOWN)
         self.buff = DiceSlot(player.buff_dice_type, left + DiceSlot.WIDTH + self.GAP,
-                             bottom, 'F', cooldown=self.BUFF_COOLDOWN)
+                             bottom, cooldown=self.BUFF_COOLDOWN)
 
-    def handle_event(self, event):
-        if event.type in (SDL_KEYDOWN, SDL_KEYUP):
-            slots = {SDLK_r: self.sword, SDLK_f: self.buff}
-            slot = slots.get(event.key)
-            if slot is not None:
-                if event.type == SDL_KEYDOWN:
-                    slot.roll()
-                return True
-        elif event.type == SDL_MOUSEBUTTONDOWN and event.button == SDL_BUTTON_LEFT:
-            y = get_canvas_height() - 1 - event.y
-            for slot in (self.sword, self.buff):
-                if slot.contains(event.x, y):
-                    slot.roll()
-                    return True
-        return False
+    def set_enabled(self, enabled):
+        self.enabled = enabled
+        self.update(0.0)
 
     def update(self, delta_time):
         self.buff.set_type(self.player.buff_dice_type)
+        if not self.enabled:
+            return
         face = self.sword.update(delta_time)
         if face is not None:
             index = face - 1
@@ -189,7 +177,10 @@ class DiceRollUI:
         face = self.buff.update(delta_time)
         if face is not None:
             self.player.buffs.apply(self.buff.kind, face)
+        for slot in (self.sword, self.buff):
+            slot.roll()
 
     def draw(self):
-        self.sword.draw(self.frame, self.font, cooldown_mask=self.cooldown_mask)
-        self.buff.draw(self.frame, self.font, cooldown_mask=self.cooldown_mask)
+        footer = None if self.enabled else 'LOBBY'
+        self.sword.draw(self.frame, self.font, footer=footer, cooldown_mask=self.cooldown_mask)
+        self.buff.draw(self.frame, self.font, footer=footer, cooldown_mask=self.cooldown_mask)

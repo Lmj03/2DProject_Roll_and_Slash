@@ -36,9 +36,12 @@ def advance_simulation(player, dice_ui, delta_time, can_move=can_walk_in_lobby, 
         step = min(remaining, campfire.SIMULATION_STEP) if campfire is not None else remaining
         if combat_targets or (coin_drops is not None and coin_drops.positions):
             step = min(step, COMBAT_STEP)
-        for slot in (dice_ui.sword, dice_ui.buff):
-            if slot.roll_elapsed is not None:
-                step = min(step, max(1e-9, slot.ROLL_DURATION - slot.roll_elapsed))
+        if dice_ui.enabled:
+            for slot in (dice_ui.sword, dice_ui.buff):
+                if slot.roll_elapsed is not None:
+                    step = min(step, max(1e-9, slot.ROLL_DURATION - slot.roll_elapsed))
+                elif slot.cooldown_remaining > 0:
+                    step = min(step, slot.cooldown_remaining)
         # Resolve a roll at its exact time, then simulate the remainder with its new effect.
         player.update(step, can_step if combat_targets else can_move)
         for target in combat_targets:
