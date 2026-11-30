@@ -3,6 +3,7 @@ from collections import defaultdict, deque
 import key_handle_events
 from defeat_menu import DefeatAction, DefeatMenu
 from dice_ui import DiceRollUI
+from game_audio import play_music
 from lobby_map import CANVAS_HEIGHT, CANVAS_WIDTH, PLAYER_START
 from save_game import SaveError, save_game, saved_int, saved_number
 from scenes import (
@@ -32,6 +33,7 @@ class SceneManager:
             'seal_forecourt': create_seal_forecourt_scene(player, self.dice_ui),
         }
         self.current = self._scenes['lobby']
+        play_music('lobby')
         self.defeat_menu = None
         self._furthest_stage = 0
         self._starting_coins = player.coin_count
@@ -131,6 +133,7 @@ class SceneManager:
             self.player.in_lobby = door.destination == 'lobby'
             self.dice_ui.set_enabled(not self.player.in_lobby)
             self.current.enter(self.player)
+            play_music('lobby' if self.player.in_lobby else 'dungeon')
             self._furthest_stage = max(self._furthest_stage, self.STAGES.index(door.destination))
         else:
             menu_is_open = scene.well is not None and scene.well.menu.is_open

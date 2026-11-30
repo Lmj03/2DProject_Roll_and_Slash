@@ -4,6 +4,7 @@ from pico2d import clear_canvas, update_canvas
 
 import Player
 from asset_manager import asset_canvas
+from game_audio import audio_session, play_music
 from lobby_map import CANVAS_HEIGHT, CANVAS_WIDTH
 from main_menu import MainMenu, MenuAction
 from save_game import SaveError, has_save, load_game
@@ -14,7 +15,8 @@ TARGET_FPS = 60
 
 
 def main():
-    with asset_canvas(CANVAS_WIDTH, CANVAS_HEIGHT):
+    with asset_canvas(CANVAS_WIDTH, CANVAS_HEIGHT), audio_session():
+        play_music('lobby')
         menu = MainMenu(CANVAS_WIDTH, CANVAS_HEIGHT, save_available=has_save())
         manager = None
         previous_time = time.perf_counter()
