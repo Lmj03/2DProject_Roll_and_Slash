@@ -1,5 +1,5 @@
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from pico2d import load_image
 
@@ -13,6 +13,7 @@ from armored_wraith import ArmoredWraith
 from bounding_box import BoundingBox
 from camera import Camera
 from campfire import Campfire
+from coin_drops import CoinDrops
 from collision import can_walk_in_lobby
 from collision_debug import CollisionDebug
 from dice_ui import DiceRollUI
@@ -118,6 +119,13 @@ class Scene:
     campfire: Campfire | None = None
     dummy: TrainingDummy | None = None
     save_door: SaveDoor | None = None
+    coin_drops: CoinDrops = field(init=False)
+
+    def __post_init__(self):
+        self.coin_drops = CoinDrops(self.can_move)
+        self.world.add(self.coin_drops, game_world.GROUND)
+        for enemy in self.enemies:
+            enemy.on_defeated = self.coin_drops.spawn
 
     def enter(self, player):
         player.reset_inputs()

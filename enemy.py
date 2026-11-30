@@ -35,6 +35,7 @@ class Enemy:
         self.walk_frame = 0
         self._walk_time = 0.0
         self.hp = self.MAX_HP
+        self.on_defeated = None
         self._attack_time = None
         self._cooldown = 0.0
         self.stun_remaining = 0.0
@@ -114,6 +115,8 @@ class Enemy:
         add_damage_popup(self.damage_popups, actual, self.x + offset, popup_y, critical=critical)
         if self.hp <= 0:
             self._attack_time = None
+            if self.on_defeated is not None:
+                self.on_defeated(self.x, self.foot_y)
 
     def _movement_check(self, player_x, player_foot_y, can_move):
         clearance_x = self.FOOTPRINT_HALF_WIDTH + FOOT_RADIUS

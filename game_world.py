@@ -2,7 +2,7 @@ from camera import RenderView
 from lobby_map import CANVAS_HEIGHT, CANVAS_WIDTH
 
 
-BACKGROUND, OBJECTS, FOREGROUND, DEBUG, UI = range(5)
+BACKGROUND, GROUND, OBJECTS, FOREGROUND, DEBUG, UI = range(6)
 
 
 class GameWorld:

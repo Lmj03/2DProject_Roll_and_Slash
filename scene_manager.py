@@ -29,6 +29,7 @@ class SceneManager:
         return {
             'player': self.player.__getstate__(),
             'dice': (self.dice_ui.sword.__getstate__(), self.dice_ui.buff.__getstate__()),
+            'coin_drops': {name: tuple(scene.coin_drops.positions) for name, scene in self._scenes.items()},
             'enemies': {
                 name: [(enemy.save_key, enemy.progress_state()) for enemy in scene.enemies]
                 for name, scene in self._scenes.items()
@@ -47,7 +48,9 @@ class SceneManager:
             self.dice_ui.sword.__setstate__(sword)
             self.dice_ui.buff.__setstate__(buff)
 
+            drops = state.get('coin_drops', {})
             for name, scene in self._scenes.items():
+                scene.coin_drops.restore(drops.get(name, ()))
                 progress = defaultdict(deque)
                 for key, record in state['enemies'].get(name, ()):
                     progress[key].append(record)
