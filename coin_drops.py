@@ -1,7 +1,6 @@
 from random import randint
 
-from pico2d import load_image
-
+from asset_manager import load_image
 from lobby_map import FOOT_RADIUS
 from save_game import saved_number
 

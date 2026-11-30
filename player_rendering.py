@@ -1,10 +1,8 @@
 from dataclasses import dataclass
-from json import load
-from pathlib import Path
 
-from pico2d import load_font, load_image
 from sdl2 import SDL_SetTextureAlphaMod, SDL_SetTextureColorMod
 
+from asset_manager import load_font, load_image, load_json
 from bounding_box import BoundingBox
 from damage_popups import draw_damage_popups
 from player_movement import DOWN, FACING_AXES, LEFT, RIGHT, UP
@@ -12,7 +10,6 @@ from player_movement import DOWN, FACING_AXES, LEFT, RIGHT, UP
 
 # Down attack poses are wider than the matching idle and run sprites.
 DOWN_ATTACK_WIDTH_SCALE = 0.86
-ASSET_DIR = Path(__file__).resolve().parent / 'asset'
 SPIN_SHEET_PATH = 'asset/skills/sword_spin/sword_spin_sheet.png'
 
 
@@ -70,13 +67,11 @@ class PlayerRenderer:
     }
 
     def __init__(self):
-        self.damage_font = load_font('asset/fonts/SourceCodePro-Bold.ttf', 16)
+        self.damage_font = load_font(16)
         self.shadow = load_image('asset/player_shadow.png')
         self.flash_trail = load_image('asset/skills/flash_strike/flash_lightning_sheet.png')
-        with (ASSET_DIR / 'player_body_bounds.json').open(encoding='utf-8') as bounds_file:
-            self._bounds_by_path = load(bounds_file)
-        with (ASSET_DIR / 'player_attack_bounds.json').open(encoding='utf-8') as bounds_file:
-            attack_bounds = load(bounds_file)
+        self._bounds_by_path = load_json('asset/player_body_bounds.json')
+        attack_bounds = load_json('asset/player_attack_bounds.json')
         self._spin_attack_bounds = attack_bounds.pop(SPIN_SHEET_PATH)[0][0]
         self._bounds_by_path.update(attack_bounds)
         self._bounds_by_image = {}

@@ -1,9 +1,10 @@
 from collections import defaultdict, deque
 
 import key_handle_events
+from defeat_menu import DefeatAction, DefeatMenu
 from dice_ui import DiceRollUI
 from lobby_map import CANVAS_HEIGHT, CANVAS_WIDTH, PLAYER_START
-from save_game import SaveError, save_game
+from save_game import SaveError, save_game, saved_int
 from scenes import (
     create_lobby_scene,
     create_outer_fortress_scene,
@@ -13,9 +14,15 @@ from scenes import (
 
 
 class SceneManager:
+    STAGES = ('lobby', 'outer_fortress', 'talisman_gallery', 'seal_forecourt')
+
     def __init__(self, player):
         self.player = player
-        self.player.x, self.player.y = PLAYER_START
+        self._start_run()
+
+    def _start_run(self):
+        player = self.player
+        player.x, player.y = PLAYER_START
         self.dice_ui = DiceRollUI(player, right=CANVAS_WIDTH - 32, top=CANVAS_HEIGHT - 32)
         self._scenes = {
             'lobby': create_lobby_scene(player, self.dice_ui),
@@ -24,10 +31,14 @@ class SceneManager:
             'seal_forecourt': create_seal_forecourt_scene(player, self.dice_ui),
         }
         self.current = self._scenes['lobby']
+        self.defeat_menu = None
+        self._furthest_stage = 0
+        self._starting_coins = player.coin_count
 
     def __getstate__(self):
         return {
             'player': self.player.__getstate__(),
+            'run': (self._furthest_stage, self._starting_coins),
             'dice': (self.dice_ui.sword.__getstate__(), self.dice_ui.buff.__getstate__()),
             'coin_drops': {name: tuple(scene.coin_drops.positions) for name, scene in self._scenes.items()},
             'enemies': {
@@ -58,10 +69,40 @@ class SceneManager:
                     records = progress.get(enemy.save_key)
                     if records:
                         enemy.restore_progress(records.popleft(), scene.can_move)
+
+            if 'run' in state:
+                stage, coins = state['run']
+                self._furthest_stage = saved_int(stage, 0, len(self.STAGES) - 1)
+                self._starting_coins = saved_int(coins, 0, self.player.coin_count)
+            else:
+                # Older saves can still indicate which stage the player reached.
+                self._furthest_stage = max((
+                    self.STAGES.index(name) for name, scene in self._scenes.items()
+                    if scene.coin_drops.positions or any(enemy.hp < enemy.MAX_HP for enemy in scene.enemies)
+                ), default=0)
+                self._starting_coins = self.player.coin_count
         except (AttributeError, KeyError, TypeError, ValueError, OverflowError) as error:
             raise SaveError('Save file contains invalid game state.') from error
 
+    def _show_defeat(self):
+        kills = sum(enemy.hp <= 0 for scene in self._scenes.values() for enemy in scene.enemies)
+        coins = self.player.coin_count - self._starting_coins
+        self.defeat_menu = DefeatMenu(self._furthest_stage, kills, coins)
+
     def advance(self, delta_time):
+        if self.defeat_menu is not None:
+            action = self.defeat_menu.handle_events()
+            if action == DefeatAction.QUIT:
+                return False
+            if action == DefeatAction.CONTINUE:
+                self.player.revive()
+                self._start_run()
+            return True
+
+        if self.player.hp <= 0:
+            self._show_defeat()
+            return True
+
         scene = self.current
         menu_was_open = scene.well is not None and scene.well.menu.is_open
         key_handle_events.handle_events(self.player, self.dice_ui, scene.well, doors=scene.doors)
@@ -79,11 +120,16 @@ class SceneManager:
         elif door is not None:
             self.current = self._scenes[door.destination]
             self.current.enter(self.player)
+            self._furthest_stage = max(self._furthest_stage, self.STAGES.index(door.destination))
         else:
             menu_is_open = scene.well is not None and scene.well.menu.is_open
             simulation_delta = 0.0 if menu_was_open or menu_is_open else delta_time
             scene.advance(self.player, self.dice_ui, simulation_delta)
+            if self.player.hp <= 0:
+                self._show_defeat()
         return True
 
     def draw(self):
         self.current.world.draw(self.current.camera, shake=self.player.hit_shake.offset)
+        if self.defeat_menu is not None:
+            self.defeat_menu.draw()

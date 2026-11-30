@@ -1,7 +1,6 @@
 from math import hypot
 
-from pico2d import load_image
-
+from asset_manager import load_image
 from bounding_box import BoundingBox
 from enemy import Enemy
 from player_movement import DOWN, LEFT, RIGHT, UP

@@ -1,9 +1,10 @@
 from pico2d import (
     SDL_BUTTON_LEFT, SDL_KEYDOWN, SDL_MOUSEBUTTONDOWN, SDLK_1, SDLK_4, SDLK_DOWN,
     SDLK_ESCAPE, SDLK_LEFT, SDLK_RETURN, SDLK_RIGHT, SDLK_UP, draw_rectangle,
-    get_canvas_height, load_font, load_image,
+    get_canvas_height,
 )
 
+from asset_manager import load_font, load_image
 from dice_ui import DiceSlot
 from lobby_map import CANVAS_WIDTH, CANVAS_HEIGHT
 
@@ -20,7 +21,7 @@ class BuffDiceMenu:
         self.left = (CANVAS_WIDTH - self.WIDTH) / 2
         self.bottom = (CANVAS_HEIGHT - self.HEIGHT) / 2
         self.frame = load_image('asset/dice_slot_frame.png')
-        self.font = load_font('asset/fonts/SourceCodePro-Bold.ttf', 14)
+        self.font = load_font(14)
         width = len(self.KINDS) * DiceSlot.WIDTH + (len(self.KINDS) - 1) * self.GAP
         left = (CANVAS_WIDTH - width) / 2
         self.options = [

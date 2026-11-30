@@ -1,5 +1,4 @@
-from pico2d import load_font, load_image
-
+from asset_manager import load_font, load_image
 from bounding_box import BoundingBox
 from damage_popups import add_damage_popup, draw_damage_popups, update_damage_popups
 from lobby_map import FOOT_RADIUS, TRAINING_DUMMY_POSITION
@@ -17,7 +16,7 @@ class TrainingDummy:
         self.x, self.foot_y = TRAINING_DUMMY_POSITION
         self.sheet = load_image('asset/training_dummy_sheet.png')
         self.flash_sheet = load_image('asset/hit_flash/training_dummy_sheet.png')
-        self.damage_font = load_font('asset/fonts/SourceCodePro-Bold.ttf', 16)
+        self.damage_font = load_font(16)
         self.damage_popups = []
         footprint = BoundingBox(self.x - 15, self.foot_y - 8,
                                self.x + 15, self.foot_y + 8)

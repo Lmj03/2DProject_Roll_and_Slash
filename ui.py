@@ -6,8 +6,10 @@ from coin_drops import COIN_SPRITE_PATH
 from damage_popups import format_health_value
 from dice_ui import draw_cooldown_mask
 
-from pico2d import TTF_SizeUTF8, load_font, load_image
+from pico2d import TTF_SizeUTF8
 from sdl2 import SDL_SetTextureColorMod
+
+from asset_manager import load_font, load_image
 
 
 class HealthBar:
@@ -22,7 +24,7 @@ class HealthBar:
         self.bottom = bottom
         self.frame = load_image('asset/health_bar_frame.png')
         self.fill = load_image('asset/health_bar_fill.png')
-        self.font = load_font('asset/fonts/SourceCodePro-Bold.ttf', round(14 * self.SCALE))
+        self.font = load_font(round(14 * self.SCALE))
 
     @property
     def width(self):
@@ -74,7 +76,7 @@ class CoinCounter:
         self.left = left
         self.top = top
         self.icon = load_image(COIN_SPRITE_PATH)
-        self.font = load_font('asset/fonts/SourceCodePro-Bold.ttf', 19)
+        self.font = load_font(19)
 
     def draw(self):
         text = f'{self.player.coin_count:,}'
@@ -119,7 +121,7 @@ class SwordStackBar:
         self.right = right
         self.bottom = bottom
         self.sheet = load_image('asset/sword_stack_sheet.png')
-        self.font = load_font('asset/fonts/SourceCodePro-Bold.ttf', 12)
+        self.font = load_font(12)
 
     def draw(self):
         count = len(self.player.sword_max_stacks)
@@ -162,7 +164,7 @@ class BuffStatusBar:
         self.bottom = bottom
         self.sheet = load_image('asset/buff_status_sheet.png')
         self.duration_mask = duration_mask if duration_mask is not None else load_image('asset/dice_cooldown_mask.png')
-        self.font = load_font('asset/fonts/SourceCodePro-Bold.ttf', 12)
+        self.font = load_font(12)
 
     def draw(self):
         active = self.player.buffs.active

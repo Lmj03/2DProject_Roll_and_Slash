@@ -1,7 +1,7 @@
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
-from pico2d import load_image
+from asset_manager import load_image
 
 import game_world
 import lobby_map

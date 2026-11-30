@@ -1,4 +1,6 @@
-from pico2d import *
+from pico2d import SDL_KEYDOWN, SDL_QUIT, SDLK_ESCAPE, clear_canvas, delay, get_events, update_canvas
+
+from asset_manager import asset_canvas, load_image
 
 from Player import DOWN_ATTACK_WIDTH_SCALE
 counts = 0
@@ -239,12 +241,15 @@ def show_m2():
                 counts = 0
             frame = 0
             delay(0.3)
-open_canvas()
-load_images()
-#Animaiton_viewer()
-#Run_Animation_viewer()
-# Attack_Animation_viewer()
-# Idle_Animation_viewer()
-# show_m1()
-# show_m1_attack()
-show_m2()
+
+
+if __name__ == "__main__":
+    with asset_canvas():
+        load_images()
+        #Animaiton_viewer()
+        #Run_Animation_viewer()
+        # Attack_Animation_viewer()
+        # Idle_Animation_viewer()
+        # show_m1()
+        # show_m1_attack()
+        show_m2()

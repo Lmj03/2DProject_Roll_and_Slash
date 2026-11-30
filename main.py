@@ -1,8 +1,9 @@
 import time
 
-from pico2d import clear_canvas, close_canvas, open_canvas, update_canvas
+from pico2d import clear_canvas, update_canvas
 
 import Player
+from asset_manager import asset_canvas
 from lobby_map import CANVAS_HEIGHT, CANVAS_WIDTH
 from main_menu import MainMenu, MenuAction
 from save_game import SaveError, has_save, load_game
@@ -13,8 +14,7 @@ TARGET_FPS = 60
 
 
 def main():
-    open_canvas(CANVAS_WIDTH, CANVAS_HEIGHT)
-    try:
+    with asset_canvas(CANVAS_WIDTH, CANVAS_HEIGHT):
         menu = MainMenu(CANVAS_WIDTH, CANVAS_HEIGHT, save_available=has_save())
         manager = None
         previous_time = time.perf_counter()
@@ -55,8 +55,6 @@ def main():
             remaining_time = 1.0 / TARGET_FPS - (time.perf_counter() - frame_start)
             if remaining_time > 0:
                 time.sleep(remaining_time)
-    finally:
-        close_canvas()
 
 
 if __name__ == "__main__":

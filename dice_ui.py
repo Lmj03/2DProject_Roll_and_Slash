@@ -4,10 +4,11 @@ from ctypes import byref, c_int
 
 from pico2d import (
     SDL_BUTTON_LEFT, SDL_KEYDOWN, SDL_KEYUP, SDL_MOUSEBUTTONDOWN,
-    SDLK_f, SDLK_r, TTF_SizeUTF8, get_canvas_height, load_font, load_image,
+    SDLK_f, SDLK_r, TTF_SizeUTF8, get_canvas_height,
 )
 from sdl2 import SDL_SetTextureColorMod
 
+from asset_manager import load_font, load_image
 from save_game import saved_int, saved_number
 
 
@@ -153,7 +154,7 @@ class DiceRollUI:
         self.player = player
         self.frame = load_image('asset/dice_slot_frame.png')
         self.cooldown_mask = load_image('asset/dice_cooldown_mask.png')
-        self.font = load_font('asset/fonts/SourceCodePro-Bold.ttf', 14)
+        self.font = load_font(14)
         bottom = top - DiceSlot.HEIGHT
         left = right - DiceSlot.WIDTH * 2 - self.GAP
         self.sword = DiceSlot('sword', left, bottom, 'R', cooldown=self.SWORD_COOLDOWN)

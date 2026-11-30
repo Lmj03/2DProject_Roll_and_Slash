@@ -165,6 +165,20 @@ class player:
             self.buffs.active.remaining = saved_number(duration, 0, BUFF_DURATION)
         self.attack_combo = saved_int(state['attack_combo'], 0, len(self.ATTACK_STARTUP_FRAMES) - 1)
 
+    def revive(self):
+        self.hp = self.max_hp
+        self.machine.set_state('IDLE')
+        self.reset_inputs()
+        self._reset_animation()
+        self.dir = self.UP
+        self.attack_combo = 0
+        self.buffs.active = None
+        self.dash = PlayerDash()
+        self.damage_popups.clear()
+        self.hit_flash_remaining = 0.0
+        self.hit_stop_remaining = 0.0
+        self.hit_shake.reset()
+
     def take_damage(self, amount, *, attacker=None, apply_defense=False):
         """Apply damage with optional armor reduction and a parry target."""
         if not isfinite(amount) or amount <= 0 or self.hp <= 0 or self.state == 'DASH':

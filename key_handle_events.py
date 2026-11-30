@@ -1,4 +1,4 @@
-from pico2d import *
+from pico2d import SDL_KEYDOWN, SDL_QUIT, SDLK_ESCAPE, get_events
 
 running = True
 

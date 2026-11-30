@@ -2,10 +2,11 @@ from enum import Enum, auto
 
 from pico2d import (
     SDL_BUTTON_LEFT, SDL_KEYDOWN, SDL_MOUSEBUTTONDOWN, SDL_MOUSEMOTION, SDL_QUIT,
-    SDLK_DOWN, SDLK_ESCAPE, SDLK_RETURN, SDLK_UP, draw_line, get_events, load_font, load_image,
+    SDLK_DOWN, SDLK_ESCAPE, SDLK_RETURN, SDLK_UP, draw_line, get_events,
 )
 from sdl2 import SDLK_KP_ENTER, SDL_SetTextureColorMod
 
+from asset_manager import load_font, load_image
 from bounding_box import BoundingBox
 from dice_ui import DiceSlot
 
@@ -35,7 +36,7 @@ class MainMenu:
         self.load_failed = False
         if save_available:
             self.load_frame = load_image('asset/health_bar_frame.png')
-            self.load_font = load_font('asset/fonts/SourceCodePro-Bold.ttf', max(1, round(22 * self.scale_y)))
+            self.load_font = load_font(max(1, round(22 * self.scale_y)))
 
     def handle_events(self):
         for event in get_events():

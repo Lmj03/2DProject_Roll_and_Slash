@@ -1,8 +1,9 @@
 from math import ceil, hypot
 
-from pico2d import draw_rectangle, load_font, load_image
+from pico2d import draw_rectangle
 from sdl2 import SDL_SetTextureColorMod
 
+from asset_manager import load_font, load_image
 from bounding_box import BoundingBox
 from damage_popups import add_damage_popup, draw_damage_popups, update_damage_popups
 from lobby_map import FOOT_RADIUS
@@ -42,7 +43,7 @@ class Enemy:
         self.damage_popups = []
         self.hit_flash_remaining = 0.0
         self._player_contact = PlayerAttackContact()
-        self.damage_font = load_font('asset/fonts/SourceCodePro-Bold.ttf', 16)
+        self.damage_font = load_font(16)
         self.shadow = load_image('asset/player_shadow.png')
 
     @property

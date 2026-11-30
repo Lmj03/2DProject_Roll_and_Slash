@@ -1,5 +1,6 @@
-from pico2d import SDL_KEYDOWN, SDLK_e, load_font, load_image
+from pico2d import SDL_KEYDOWN, SDLK_e
 
+from asset_manager import load_font, load_image
 from collision import can_interact_with_well
 from buff_dice_menu import BuffDiceMenu
 from dice_ui import DiceSlot
@@ -9,7 +10,7 @@ from lobby_map import CANVAS_HEIGHT, WELL_PROMPT_POSITION
 class WellInteraction:
     def __init__(self, player):
         self.player = player
-        self.font = load_font('asset/fonts/SourceCodePro-Bold.ttf', 14)
+        self.font = load_font(14)
         self.hint_frame = load_image('asset/health_bar_frame.png')
         self.menu = BuffDiceMenu(player)
 

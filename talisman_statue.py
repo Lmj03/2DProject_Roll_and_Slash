@@ -1,7 +1,8 @@
 from math import hypot
 
-from pico2d import draw_circle, load_image
+from pico2d import draw_circle
 
+from asset_manager import load_image
 from armored_wraith import ArmoredWraith
 from enemy import Enemy
 from player_movement import DOWN, LEFT, RIGHT, UP

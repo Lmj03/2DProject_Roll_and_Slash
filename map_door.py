@@ -1,5 +1,6 @@
-from pico2d import SDL_KEYDOWN, SDLK_e, load_font, load_image
+from pico2d import SDL_KEYDOWN, SDLK_e
 
+from asset_manager import load_font, load_image
 from dice_ui import DiceSlot
 
 
@@ -12,7 +13,7 @@ class MapDoor:
         self.destination = destination
         self.locked_label = locked_label
         self.requested = False
-        self.font = load_font('asset/fonts/SourceCodePro-Bold.ttf', 14)
+        self.font = load_font(14)
         self.frame = load_image('asset/health_bar_frame.png')
 
     def _player_at_door(self):

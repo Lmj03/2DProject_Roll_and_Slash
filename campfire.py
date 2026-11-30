@@ -1,5 +1,4 @@
-from pico2d import load_image
-
+from asset_manager import load_image
 from collision import touches_campfire
 
 from lobby_map import CAMPFIRE_POSITION

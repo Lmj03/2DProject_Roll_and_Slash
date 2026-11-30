@@ -1,19 +1,12 @@
-from pathlib import Path
-import tomllib
-
+from asset_manager import ASSET_DIR, load_toml
 from bounding_box import BoundingBox
 
 
-MAPS = Path(__file__).resolve().parent / 'asset' / 'maps'
+MAPS = ASSET_DIR / 'maps'
 
 
 def load_layout(name):
-    path = MAPS / f'{name}.toml'
-    with path.open('rb') as file:
-        try:
-            return tomllib.load(file)
-        except tomllib.TOMLDecodeError as error:
-            raise ValueError(f'{path}: {error}') from error
+    return load_toml(MAPS / f'{name}.toml')
 
 
 def points(vertices):
