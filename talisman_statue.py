@@ -32,8 +32,9 @@ class TalismanStatue(Enemy):
     LANDING_RADIUS = 36
     ROCK_DAMAGE = 20
 
-    def __init__(self, position, *, patrol, patrol_area):
+    def __init__(self, position, *, patrol, patrol_area, can_start_throw=None):
         super().__init__(position, patrol=patrol, patrol_area=patrol_area)
+        self._can_start_throw = can_start_throw
         self._aim = None
         self._throw_origin = position
         self.walk_sheet = load_image('asset/m2.png')
@@ -41,6 +42,10 @@ class TalismanStatue(Enemy):
         self.walk_flash_sheet = load_image('asset/hit_flash/m2.png')
         self.throw_flash_sheet = load_image('asset/hit_flash/m2_throw.png')
         self.rock_image = load_image('asset/monsters/m2_boulder.png')
+
+    @property
+    def is_winding_up(self):
+        return self._attack_time is not None and self._attack_time < self.WINDUP_TIME
 
     def act(self, player, delta_time, can_move):
         if delta_time <= 1e-9:
@@ -59,7 +64,8 @@ class TalismanStatue(Enemy):
                 return
         elif self._cooldown <= 0 and self._in_patrol_area(player.x, player_foot_y):
             dx, dy = player.x - self.x, player_foot_y - self.foot_y
-            if self.MIN_THROW_RANGE <= hypot(dx, dy) <= self.MAX_THROW_RANGE:
+            in_range = self.MIN_THROW_RANGE <= hypot(dx, dy) <= self.MAX_THROW_RANGE
+            if in_range and (self._can_start_throw is None or self._can_start_throw()):
                 self.facing = self._facing_toward(dx, dy)
                 self._aim = player.x, player_foot_y
                 self._throw_origin = self.x, self.foot_y

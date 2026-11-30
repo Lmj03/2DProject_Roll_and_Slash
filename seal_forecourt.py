@@ -1,8 +1,38 @@
+from bounding_box import BoundingBox
 from collision import _polygon_location
 
 
 SIZE = 2800, 1600
 ENTRY = 380, 160  # Foot position just outside the lower-left gate.
+
+# Patrol zones progress from the entry, around the seal, to the boss stairs.
+ENTRY_COURT = BoundingBox(470, 275, 1090, 720)
+SEAL_COURT = BoundingBox(1050, 325, 2410, 955)
+BOSS_APPROACH = BoundingBox(980, 930, 2210, 1240)
+
+WRAITH_PATROLS = (
+    (ENTRY_COURT, ((620, 385), (740, 385), (740, 470), (620, 470))),
+    (ENTRY_COURT, ((840, 590), (990, 590), (990, 675), (840, 675))),
+    (SEAL_COURT, ((1250, 500), (1400, 500), (1400, 595), (1250, 595))),
+    (SEAL_COURT, ((1570, 560), (1730, 560), (1730, 650), (1570, 650))),
+    (BOSS_APPROACH, ((1130, 985), (1250, 985), (1250, 1040), (1130, 1040))),
+    (BOSS_APPROACH, ((1440, 1000), (1520, 1000), (1520, 1075), (1440, 1075))),
+    (BOSS_APPROACH, ((1740, 980), (1840, 980), (1840, 1040), (1740, 1040))),
+)
+HOUND_PATROLS = (
+    (ENTRY_COURT, ((620, 600), (790, 600), (790, 695), (620, 695))),
+    (SEAL_COURT, ((1130, 365), (1270, 365), (1270, 425), (1130, 425))),
+    (SEAL_COURT, ((1930, 620), (2090, 620), (2090, 720), (1930, 720))),
+    (BOSS_APPROACH, ((1295, 940), (1370, 940), (1370, 980), (1295, 980))),
+    (BOSS_APPROACH, ((1895, 945), (1990, 945), (1990, 995), (1895, 995))),
+)
+STATUE_PATROLS = (
+    (ENTRY_COURT, ((960, 390), (1030, 390), (1030, 475), (960, 475))),
+    (SEAL_COURT, ((1160, 790), (1215, 790), (1215, 875), (1160, 875))),
+    (SEAL_COURT, ((1830, 790), (1765, 790), (1765, 875), (1830, 875))),
+    (BOSS_APPROACH, ((1575, 990), (1635, 990), (1635, 1055), (1575, 1055))),
+)
+
 
 # Trace the courtyard and stairways on a half-size image with a top-left origin.
 WALKABLE = tuple((x * 2, y * 2) for x, y in (

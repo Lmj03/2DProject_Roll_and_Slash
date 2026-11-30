@@ -210,14 +210,38 @@ def create_talisman_gallery_scene(player, dice_ui):
 def create_seal_forecourt_scene(player, dice_ui):
     world = game_world.GameWorld()
     camera = Camera((CANVAS_WIDTH, CANVAS_HEIGHT), seal_forecourt.SIZE)
+    wraiths = tuple(ArmoredWraith(route[0], patrol=route, patrol_area=area)
+                    for area, route in seal_forecourt.WRAITH_PATROLS)
+    hounds = tuple(SkullHound(route[0], patrol=route, patrol_area=area)
+                   for area, route in seal_forecourt.HOUND_PATROLS)
+
+    statues = []
+    seal_statues = []
+
+    def seal_throw_ready():
+        return not any(statue.is_winding_up for statue in seal_statues)
+
+    for area, route in seal_forecourt.STATUE_PATROLS:
+        near_seal = area is seal_forecourt.SEAL_COURT
+        statue = TalismanStatue(route[0], patrol=route, patrol_area=area,
+                              can_start_throw=seal_throw_ready if near_seal else None)
+        statues.append(statue)
+        if near_seal:
+            seal_statues.append(statue)
+    enemies = (*wraiths, *hounds, *statues)
+
     world.add(MapBackground('stage_03_seal_forecourt.png', seal_forecourt.SIZE), game_world.BACKGROUND)
+    for statue in statues:
+        world.add(LandingWarning(statue), game_world.BACKGROUND)
+    for enemy in enemies:
+        world.add(enemy, game_world.OBJECTS, foot_y=lambda enemy=enemy: enemy.foot_y)
     for name, left, top, foot_y in seal_forecourt.LANTERN_SPRITES:
         lantern = MapObjectSprite(name, left, top, seal_forecourt.SIZE[1])
         world.add(lantern, game_world.OBJECTS, foot_y=lambda y=foot_y: y)
     world.add(player, game_world.OBJECTS, foot_y=lambda: player.y - player.FOOT_OFFSET_Y)
     add_hud(world, player, dice_ui)
-    return Scene(world, seal_forecourt.ENTRY, player.RIGHT, can_move=seal_forecourt.can_walk,
-                 camera=camera)
+    return Scene(world, seal_forecourt.ENTRY, player.RIGHT,
+                 enemies=enemies, can_move=seal_forecourt.can_walk, camera=camera)
 
 
 def create_lobby_scene(player, dice_ui):
