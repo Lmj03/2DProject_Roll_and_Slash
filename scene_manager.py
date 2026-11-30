@@ -4,7 +4,7 @@ import key_handle_events
 from defeat_menu import DefeatAction, DefeatMenu
 from dice_ui import DiceRollUI
 from lobby_map import CANVAS_HEIGHT, CANVAS_WIDTH, PLAYER_START
-from save_game import SaveError, save_game, saved_int
+from save_game import SaveError, save_game, saved_int, saved_number
 from scenes import (
     create_lobby_scene,
     create_outer_fortress_scene,
@@ -34,11 +34,13 @@ class SceneManager:
         self.defeat_menu = None
         self._furthest_stage = 0
         self._starting_coins = player.coin_count
+        self._run_seconds = 0.0
 
     def __getstate__(self):
         return {
             'player': self.player.__getstate__(),
             'run': (self._furthest_stage, self._starting_coins),
+            'run_seconds': self._run_seconds,
             'dice': (self.dice_ui.sword.__getstate__(), self.dice_ui.buff.__getstate__()),
             'coin_drops': {name: tuple(scene.coin_drops.positions) for name, scene in self._scenes.items()},
             'enemies': {
@@ -70,6 +72,7 @@ class SceneManager:
                     if records:
                         enemy.restore_progress(records.popleft(), scene.can_move)
 
+            self._run_seconds = saved_number(state.get('run_seconds', 0.0), 0)
             if 'run' in state:
                 stage, coins = state['run']
                 self._furthest_stage = saved_int(stage, 0, len(self.STAGES) - 1)
@@ -87,16 +90,21 @@ class SceneManager:
     def _show_defeat(self):
         kills = sum(enemy.hp <= 0 for scene in self._scenes.values() for enemy in scene.enemies)
         coins = self.player.coin_count - self._starting_coins
-        self.defeat_menu = DefeatMenu(self._furthest_stage, kills, coins)
+        self.defeat_menu = DefeatMenu(self.player, stage=self._furthest_stage, kills=kills,
+                                      coins=coins, duration=self._run_seconds)
 
     def advance(self, delta_time):
         if self.defeat_menu is not None:
             action = self.defeat_menu.handle_events()
             if action == DefeatAction.QUIT:
+                self.defeat_menu.close()
                 return False
             if action == DefeatAction.CONTINUE:
+                self.defeat_menu.close()
                 self.player.revive()
                 self._start_run()
+            else:
+                self.defeat_menu.update(delta_time)
             return True
 
         if self.player.hp <= 0:
@@ -124,12 +132,16 @@ class SceneManager:
         else:
             menu_is_open = scene.well is not None and scene.well.menu.is_open
             simulation_delta = 0.0 if menu_was_open or menu_is_open else delta_time
-            scene.advance(self.player, self.dice_ui, simulation_delta)
+            self._run_seconds += scene.advance(self.player, self.dice_ui, simulation_delta)
             if self.player.hp <= 0:
                 self._show_defeat()
         return True
 
-    def draw(self):
+    def _draw_current(self):
         self.current.world.draw(self.current.camera, shake=self.player.hit_shake.offset)
-        if self.defeat_menu is not None:
-            self.defeat_menu.draw()
+
+    def draw(self):
+        if self.defeat_menu is None:
+            self._draw_current()
+        else:
+            self.defeat_menu.draw(self._draw_current)

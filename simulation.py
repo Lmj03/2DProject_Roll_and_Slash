@@ -17,7 +17,7 @@ def advance_simulation(player, dice_ui, delta_time, can_move=can_walk_in_lobby, 
 
     # Equipment can change while simulation time is paused in the well menu.
     dice_ui.update(0.0)
-    remaining = delta_time
+    remaining = duration = max(0.0, delta_time)
     while remaining > 0 and player.hp > 0:
         if player.hit_stop_remaining > 0:
             paused = min(remaining, player.hit_stop_remaining)
@@ -48,7 +48,7 @@ def advance_simulation(player, dice_ui, delta_time, can_move=can_walk_in_lobby, 
         for enemy in enemies:
             enemy.act(player, step, lambda x, y, enemy=enemy: can_step(x, y, ignore=enemy))
             if player.hp <= 0:
-                return
+                return duration - remaining + step
         dice_ui.update(step)
         if campfire is not None:
             campfire.update(step)
@@ -56,3 +56,4 @@ def advance_simulation(player, dice_ui, delta_time, can_move=can_walk_in_lobby, 
         if coin_drops is not None and coin_drops.positions and player.hp > 0:
             player.coin_count += coin_drops.collect_at(player.x, player.y - player.FOOT_OFFSET_Y)
         remaining = max(0.0, remaining - step)
+    return duration - remaining

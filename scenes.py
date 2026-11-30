@@ -145,10 +145,11 @@ class Scene:
         if self.save_door is not None:
             self.save_door.update(delta_time)
         flash_pending = player.state == 'FLASH_STRIKE' and player.flash_path is None
-        advance_simulation(player, dice_ui, delta_time, self.can_move, self.campfire,
-                           self.dummy, enemies=self.enemies, coin_drops=self.coin_drops)
+        elapsed = advance_simulation(player, dice_ui, delta_time, self.can_move, self.campfire,
+                                     self.dummy, enemies=self.enemies, coin_drops=self.coin_drops)
         if self.camera is not None:
-            self.camera.follow(player.x, player.y, delta_time, snap=flash_pending and delta_time > 0)
+            self.camera.follow(player.x, player.y, elapsed, snap=flash_pending and elapsed > 0)
+        return elapsed
 
 
 def remaining_enemies_label(enemies):
