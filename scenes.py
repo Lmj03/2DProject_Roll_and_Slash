@@ -97,7 +97,9 @@ def create_lobby_world(player, dice_ui=None, well=None, campfire=None, dummy=Non
 
 
 def add_hud(world, player, dice_ui):
-    world.add(ui.HealthBar(player), game_world.UI)
+    health_bar = ui.HealthBar(player)
+    world.add(health_bar, game_world.UI)
+    world.add(ui.DashCooldown(player, health_bar, dice_ui.cooldown_mask), game_world.UI)
     world.add(ui.SwordStackBar(player, right=CANVAS_WIDTH - 32), game_world.UI)
     world.add(ui.BuffStatusBar(player, duration_mask=dice_ui.cooldown_mask), game_world.UI)
     world.add(dice_ui, game_world.UI)

@@ -26,7 +26,14 @@ class PlayerDash:
 
     @property
     def ready(self):
-        return self.time + self.EPSILON >= self._ready_at
+        return self._ready_at is not None and self.cooldown_remaining == 0.0
+
+    @property
+    def cooldown_remaining(self):
+        if self._ready_at is None:
+            return 0.0
+        remaining = self._ready_at - self.time
+        return remaining if remaining > self.EPSILON else 0.0
 
     def update(self, delta_time):
         self.time += delta_time
@@ -35,7 +42,7 @@ class PlayerDash:
 
     def start(self, axes, facing):
         self.axes = axes
-        self._ready_at = float('inf')
+        self._ready_at = None
         self._facing = facing
         self._elapsed = 0.0
         self._next_sample = 0.0

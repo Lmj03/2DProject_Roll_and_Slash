@@ -19,14 +19,27 @@ DICE_TYPES = {
 }
 
 
+COOLDOWN_MASK_CELL = 100
+COOLDOWN_MASK_STEPS = 120
+COOLDOWN_MASK_COLUMNS = 11
+
+
+def draw_cooldown_mask(mask, remaining_ratio, center_x, center_y, size):
+    overlay = min(COOLDOWN_MASK_STEPS, ceil(remaining_ratio * COOLDOWN_MASK_STEPS))
+    if overlay <= 0:
+        return
+    row, column = divmod(overlay, COOLDOWN_MASK_COLUMNS)
+    cell = COOLDOWN_MASK_CELL
+    bottom = mask.h - (row + 1) * cell
+    mask.clip_draw(column * cell, bottom, cell, cell, center_x, center_y, size, size)
+
+
 class DiceSlot:
     WIDTH, HEIGHT = 128, 156
     CELL_SIZE = 100
     DIE_SIZE = 92
     ROLL_FRAME_TIME = 0.03
     ROLL_DURATION = 0.72
-    COOLDOWN_STEPS = 120
-    COOLDOWN_COLUMNS = 11
 
     def __init__(self, kind, left, bottom, key_name, *, cooldown=0.0):
         self.kind = None
@@ -108,11 +121,7 @@ class DiceSlot:
         SDL_SetTextureColorMod(image.texture, 255, 255, 255)
         if cooling_down and cooldown_mask is not None:
             remaining = self.cooldown_remaining / self.cooldown_duration
-            overlay = min(self.COOLDOWN_STEPS, ceil(remaining * self.COOLDOWN_STEPS))
-            column, row = overlay % self.COOLDOWN_COLUMNS, overlay // self.COOLDOWN_COLUMNS
-            bottom = cooldown_mask.h - (row + 1) * self.CELL_SIZE
-            cooldown_mask.clip_draw(column * self.CELL_SIZE, bottom, self.CELL_SIZE, self.CELL_SIZE,
-                                    center_x, self.bottom + 79, self.DIE_SIZE, self.DIE_SIZE)
+            draw_cooldown_mask(cooldown_mask, remaining, center_x, self.bottom + 79, self.DIE_SIZE)
         self._draw_label(font, label, center_x, self.bottom + 18, color)
 
     @staticmethod

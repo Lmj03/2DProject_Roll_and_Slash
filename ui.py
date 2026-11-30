@@ -3,6 +3,7 @@ from math import ceil
 
 from buffs import BUFF_SPECS
 from damage_popups import format_health_value
+from dice_ui import draw_cooldown_mask
 
 from pico2d import TTF_SizeUTF8, load_font, load_image
 from sdl2 import SDL_SetTextureColorMod
@@ -22,9 +23,16 @@ class HealthBar:
         self.fill = load_image('asset/health_bar_fill.png')
         self.font = load_font('asset/fonts/SourceCodePro-Bold.ttf', round(14 * self.SCALE))
 
+    @property
+    def width(self):
+        return round(self.frame.w * self.SCALE)
+
+    @property
+    def height(self):
+        return round(self.frame.h * self.SCALE)
+
     def draw(self):
-        frame_width = round(self.frame.w * self.SCALE)
-        frame_height = round(self.frame.h * self.SCALE)
+        frame_width, frame_height = self.width, self.height
         self.frame.draw(self.left + frame_width / 2, self.bottom + frame_height / 2,
                         frame_width, frame_height)
 
@@ -52,6 +60,24 @@ class HealthBar:
         y = fill_bottom + fill_height / 2
         self.font.draw(x + 1, y - 1, text, (25, 17, 15))
         self.font.draw(x, y, text, (248, 237, 211))
+
+
+class DashCooldown:
+    GAP = 12
+
+    def __init__(self, player, health_bar, cooldown_mask):
+        self.player = player
+        self.size = health_bar.height
+        self.x = health_bar.left + health_bar.width + self.GAP + self.size / 2
+        self.y = health_bar.bottom + self.size / 2
+        self.icon = load_image('asset/dash_icon.png')
+        self.cooldown_mask = cooldown_mask
+
+    def draw(self):
+        dash = self.player.dash
+        self.icon.draw(self.x, self.y, self.size, self.size)
+        remaining = 1.0 if self.player.state == 'DASH' else dash.cooldown_remaining / dash.COOLDOWN
+        draw_cooldown_mask(self.cooldown_mask, remaining, self.x, self.y, self.size)
 
 
 class SwordStackBar:
