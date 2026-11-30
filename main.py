@@ -4,6 +4,7 @@ from pico2d import clear_canvas, close_canvas, open_canvas, update_canvas
 
 import Player
 from lobby_map import CANVAS_HEIGHT, CANVAS_WIDTH
+from main_menu import MainMenu, MenuAction
 from scene_manager import SceneManager
 
 
@@ -13,7 +14,8 @@ TARGET_FPS = 60
 def main():
     open_canvas(CANVAS_WIDTH, CANVAS_HEIGHT)
     try:
-        manager = SceneManager(Player.player())
+        menu = MainMenu(CANVAS_WIDTH, CANVAS_HEIGHT)
+        manager = None
         previous_time = time.perf_counter()
 
         while True:
@@ -21,10 +23,22 @@ def main():
             delta_time = frame_start - previous_time
             previous_time = frame_start
 
-            if not manager.advance(delta_time):
+            if manager is None:
+                action = menu.handle_events()
+                if action == MenuAction.QUIT:
+                    break
+                if action == MenuAction.START:
+                    manager = SceneManager(Player.player())
+                    menu = None
+                    previous_time = time.perf_counter()
+            elif not manager.advance(delta_time):
                 break
+
             clear_canvas()
-            manager.draw()
+            if manager is None:
+                menu.draw()
+            else:
+                manager.draw()
             update_canvas()
 
             remaining_time = 1.0 / TARGET_FPS - (time.perf_counter() - frame_start)
