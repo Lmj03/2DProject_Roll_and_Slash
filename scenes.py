@@ -270,6 +270,11 @@ def create_boss_seal_sanctum_scene(player, dice_ui):
     door = MapDoor(player, arena.RETURN_AREA, '[E] Return to Lobby', destination='lobby', camera=camera)
     world.add(MapBackground(f'{arena.NAME}.png', arena.SIZE), game_world.BACKGROUND)
     world.add(player, game_world.OBJECTS, foot_y=lambda: player.y - player.FOOT_OFFSET_Y)
+    for name, left, top, foot_y in arena.GATE_PIERS:
+        pier = MapObjectSprite(name, left, top, arena.SIZE[1])
+        world.add(pier, game_world.OBJECTS, foot_y=lambda y=foot_y: y)
+    lintel = MapObjectSprite(*arena.GATE_LINTEL, arena.SIZE[1])
+    world.add(lintel, game_world.FOREGROUND)
     add_hud(world, player, dice_ui)
     world.add(door, game_world.UI)
     return Scene(world, arena.ENTRY, player.UP, doors=(door,), can_move=arena.can_walk, camera=camera)
