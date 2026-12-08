@@ -8,6 +8,10 @@ _LAYOUT = load_layout(NAME)
 SIZE = tuple(_LAYOUT['map']['size'])
 ENTRY = tuple(_LAYOUT['map']['entry'])
 BOSS_SPAWN = tuple(_LAYOUT['boss']['spawn'])
+_RELEASE = _LAYOUT['boss']['release']
+RELEASE_CENTER = tuple(_RELEASE['center'])
+RELEASE_RADII = tuple(_RELEASE['radii'])
+RELEASE_BAND = tuple(_RELEASE['band'])
 _PASSAGES = tuple(
     (BoundingBox(*passage['bounds']), tuple(passage['opening']), tuple(passage['approach']))
     for passage in _LAYOUT['boss']['passages'].values()

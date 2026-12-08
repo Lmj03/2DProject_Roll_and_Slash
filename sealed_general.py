@@ -4,7 +4,7 @@ from math import hypot
 from pico2d import draw_rectangle
 
 from asset_manager import load_image
-from boss_seal_sanctum import chase_waypoint
+from boss_seal_sanctum import RELEASE_BAND, RELEASE_CENTER, RELEASE_RADII, chase_waypoint
 from bounding_box import BoundingBox
 from lobby_map import FOOT_RADIUS
 from player_movement import DOWN, FACING_AXES, LEFT, RIGHT, UP, move_position
@@ -78,6 +78,14 @@ class SealedGeneral(SwordEnemy):
     SEAL_RECOVERY = 1.05
     SEAL_COOLDOWN = 4.5
 
+    RELEASE_HP_RATIO = 0.5
+    RELEASE_BURST = 1.0
+    RELEASE_FRAME_ENDS = (0.23, 0.54, RELEASE_BURST, 1.15, 1.36, 1.78)
+    RELEASE_WIDTH, RELEASE_HEIGHT = 640, 440
+    RELEASE_DAMAGE = 60
+    RELEASE_RECOVERY = 1.2
+    RELEASE_COOLDOWN = 9.0
+
     def __init__(self, position):
         super().__init__(position)
         art = 'asset/monsters/sealed_general'
@@ -98,11 +106,19 @@ class SealedGeneral(SwordEnemy):
         self._seal_target = None
         self._player_anchor = None
         self._player_still_time = 0.0
+        self._release = SwordAttack(
+            load_image(f'{art}/release.png'), load_image(f'{art}/flash_release.png'),
+            None, None, self.RELEASE_FRAME_ENDS, self.RELEASE_DAMAGE, self.RELEASE_RECOVERY,
+            hit_frame=3, trail_start=0, trail_frames=0,
+        )
+        self._release_ring = load_image(f'{art}/release_ring.png')
+        self._release_cooldown = 0.0
 
     def update(self, delta_time):
         super().update(delta_time)
         self._chop_cooldown = max(0.0, self._chop_cooldown - delta_time)
         self._seal_cooldown = max(0.0, self._seal_cooldown - delta_time)
+        self._release_cooldown = max(0.0, self._release_cooldown - delta_time)
 
     def act(self, player, delta_time, can_move):
         position = (player.x, player.y - player.FOOT_OFFSET_Y)
@@ -121,6 +137,11 @@ class SealedGeneral(SwordEnemy):
         super()._chase(dx, dy, hypot(dx, dy), delta_time, can_step)
 
     def _try_attack(self, body, dx, dy, can_move):
+        if (self.hp <= self.MAX_HP * self.RELEASE_HP_RATIO
+                and self._cooldown <= 0 and self._release_cooldown <= 0):
+            self._release_cooldown = self.RELEASE_COOLDOWN
+            self._start_attack(self._release)
+            return True
         target = self.x + dx, self.foot_y + dy
         if chase_waypoint(self.x, self.foot_y, *target) != target:
             return False
@@ -158,6 +179,9 @@ class SealedGeneral(SwordEnemy):
         return True
 
     def _advance_attack(self, player, body, delta_time, can_move):
+        if self._attack is self._release:
+            self._advance_release(player, delta_time, can_move)
+            return
         if self._attack is self._seal:
             self._advance_seal(player, delta_time, can_move)
             return
@@ -180,6 +204,18 @@ class SealedGeneral(SwordEnemy):
         # A ground burst hits once at ignition and has no attacker for the sword parry.
         if started < self.SEAL_BURST <= end and self._seal_bounds().ellipse_overlaps(self._player_footbox(x, y)):
             player.take_damage(self._seal.damage, apply_defense=True)
+        super()._advance_attack(player, None, delta_time, can_move)
+
+    def _advance_release(self, player, delta_time, can_move):
+        started = self._attack_time + 1e-9
+        if started < self.RELEASE_BURST <= started + delta_time:
+            center_x, center_y = RELEASE_CENTER
+            radius_x, radius_y = RELEASE_RADII
+            foot_y = player.y - player.FOOT_OFFSET_Y
+            ratio = hypot((player.x - center_x) / radius_x, (foot_y - center_y) / radius_y)
+            inner, outer = RELEASE_BAND
+            if inner <= ratio <= outer:
+                player.take_damage(self._release.damage, apply_defense=True)
         super()._advance_attack(player, None, delta_time, can_move)
 
     def _seal_bounds(self):
@@ -209,6 +245,9 @@ class SealedGeneral(SwordEnemy):
                            x + self.CHOP_IMPACT_HALF_WIDTH, y + self.CHOP_IMPACT_HALF_HEIGHT)
 
     def attack_box(self):
+        # The arena ring has a clear center, so it has no single rectangular hitbox.
+        if self._attack is self._release:
+            return None
         if self._attack is self._seal:
             if self._attack_time is not None and self._attack_frame() == self._seal.hit_frame:
                 return self._seal_bounds()
@@ -228,7 +267,12 @@ class SealedGeneral(SwordEnemy):
     def draw_ground_effects(self, camera):
         if self._attack_time is None:
             return
-        if self._attack is self._seal and self._seal_target is not None:
+        if self._attack is self._release:
+            x, y = camera.project(*RELEASE_CENTER)
+            frame = self._attack_frame()
+            self._release_ring.clip_draw(frame * self.RELEASE_WIDTH, 0,
+                                         self.RELEASE_WIDTH, self.RELEASE_HEIGHT, x, y)
+        elif self._attack is self._seal and self._seal_target is not None:
             frame = bisect_right(self.SEAL_GROUND_FRAMES, self._attack_time + 1e-9) - 1
             if frame >= 0:
                 x, y = camera.project(*self._seal_target)
