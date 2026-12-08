@@ -21,6 +21,7 @@ from collision_debug import CollisionDebug
 from dice_ui import DiceRollUI
 from lobby_map import CANVAS_HEIGHT, CANVAS_WIDTH
 from map_door import MapDoor, SaveDoor
+from sealed_general import SealedGeneral
 from simulation import advance_simulation
 from skull_hound import SkullHound
 from talisman_statue import LandingWarning, TalismanStatue
@@ -268,7 +269,9 @@ def create_boss_seal_sanctum_scene(player, dice_ui):
     world = game_world.GameWorld()
     camera = Camera((CANVAS_WIDTH, CANVAS_HEIGHT), arena.SIZE)
     door = MapDoor(player, arena.RETURN_AREA, '[E] Return to Lobby', destination='lobby', camera=camera)
+    boss = SealedGeneral(arena.BOSS_SPAWN, patrol_area=arena.BOSS_PATROL_AREA)
     world.add(MapBackground(f'{arena.NAME}.png', arena.SIZE), game_world.BACKGROUND)
+    world.add(boss, game_world.OBJECTS, foot_y=lambda: boss.foot_y)
     world.add(player, game_world.OBJECTS, foot_y=lambda: player.y - player.FOOT_OFFSET_Y)
     for name, left, top, foot_y in arena.GATE_PIERS:
         pier = MapObjectSprite(name, left, top, arena.SIZE[1])
@@ -277,7 +280,8 @@ def create_boss_seal_sanctum_scene(player, dice_ui):
     world.add(lintel, game_world.FOREGROUND)
     add_hud(world, player, dice_ui)
     world.add(door, game_world.UI)
-    return Scene(world, arena.ENTRY, player.UP, doors=(door,), can_move=arena.can_walk, camera=camera)
+    return Scene(world, arena.ENTRY, player.UP, doors=(door,), enemies=(boss,),
+                 can_move=arena.can_walk, camera=camera)
 
 
 def create_lobby_scene(player, dice_ui):

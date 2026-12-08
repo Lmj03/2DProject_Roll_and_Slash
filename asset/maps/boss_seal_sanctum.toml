@@ -4,6 +4,10 @@
 size = [1672, 941]
 entry = [836, 285]
 
+[boss]
+spawn = [836, 610]
+patrol_area = [170, 245, 1502, 685]
+
 [doors]
 return_to_lobby = [755, 19, 917, 55]
 
