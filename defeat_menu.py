@@ -34,7 +34,7 @@ class DefeatMenu:
         minutes, seconds = divmod(remainder, 60)
         self.rows = (
             ('PLAY TIME', f'{hours:02}:{minutes:02}:{seconds:02}'),
-            ('FINAL STAGE', f'Stage {stage}' if stage else 'Lobby'),
+            ('FINAL STAGE', stage),
             ('ENEMIES DEFEATED', f'{kills:,}'),
             ('COINS COLLECTED', f'{coins:,}'),
         )

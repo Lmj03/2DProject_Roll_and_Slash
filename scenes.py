@@ -3,6 +3,8 @@ from dataclasses import dataclass, field
 
 from asset_manager import load_image
 
+import boss_seal_sanctum
+
 import game_world
 import lobby_map
 import outer_fortress
@@ -261,13 +263,25 @@ def create_seal_forecourt_scene(player, dice_ui):
                  enemies=enemies, can_move=seal_forecourt.can_walk, camera=camera)
 
 
+def create_boss_seal_sanctum_scene(player, dice_ui):
+    arena = boss_seal_sanctum
+    world = game_world.GameWorld()
+    camera = Camera((CANVAS_WIDTH, CANVAS_HEIGHT), arena.SIZE)
+    door = MapDoor(player, arena.RETURN_AREA, '[E] Return to Lobby', destination='lobby', camera=camera)
+    world.add(MapBackground(f'{arena.NAME}.png', arena.SIZE), game_world.BACKGROUND)
+    world.add(player, game_world.OBJECTS, foot_y=lambda: player.y - player.FOOT_OFFSET_Y)
+    add_hud(world, player, dice_ui)
+    world.add(door, game_world.UI)
+    return Scene(world, arena.ENTRY, player.UP, doors=(door,), can_move=arena.can_walk, camera=camera)
+
+
 def create_lobby_scene(player, dice_ui):
     well = WellInteraction(player)
     campfire = Campfire()
     dummy = TrainingDummy()
     world = create_lobby_world(player, dice_ui, well, campfire, dummy)
-    door = MapDoor(player, BoundingBox(*lobby_map.NORTH_DOOR_AREA), '[E] Enter Outer Fortress',
-                   destination='outer_fortress')
+    door = MapDoor(player, BoundingBox(*lobby_map.NORTH_DOOR_AREA), '[E] Enter Boss Arena',
+                   destination=boss_seal_sanctum.NAME)
     world.add(door, game_world.UI)
     save_door = SaveDoor(player, BoundingBox(*lobby_map.SOUTH_SAVE_AREA))
     world.add(save_door, game_world.UI)

@@ -1,5 +1,6 @@
 from collections import defaultdict, deque
 
+import boss_seal_sanctum
 import key_handle_events
 from defeat_menu import DefeatAction, DefeatMenu
 from dice_ui import DiceRollUI
@@ -7,6 +8,7 @@ from game_audio import play_music
 from lobby_map import CANVAS_HEIGHT, CANVAS_WIDTH, PLAYER_START
 from save_game import SaveError, save_game, saved_int, saved_number
 from scenes import (
+    create_boss_seal_sanctum_scene,
     create_lobby_scene,
     create_outer_fortress_scene,
     create_seal_forecourt_scene,
@@ -15,7 +17,7 @@ from scenes import (
 
 
 class SceneManager:
-    STAGES = ('lobby', 'outer_fortress', 'talisman_gallery', 'seal_forecourt')
+    STAGES = ('lobby', 'outer_fortress', 'talisman_gallery', 'seal_forecourt', boss_seal_sanctum.NAME)
 
     def __init__(self, player):
         self.player = player
@@ -31,6 +33,7 @@ class SceneManager:
             'outer_fortress': create_outer_fortress_scene(player, self.dice_ui),
             'talisman_gallery': create_talisman_gallery_scene(player, self.dice_ui),
             'seal_forecourt': create_seal_forecourt_scene(player, self.dice_ui),
+            boss_seal_sanctum.NAME: create_boss_seal_sanctum_scene(player, self.dice_ui),
         }
         self.current = self._scenes['lobby']
         play_music('lobby')
@@ -90,10 +93,22 @@ class SceneManager:
         except (AttributeError, KeyError, TypeError, ValueError, OverflowError) as error:
             raise SaveError('Save file contains invalid game state.') from error
 
+    def _enter_scene(self, name):
+        self.current = self._scenes[name]
+        self.player.in_lobby = name == 'lobby'
+        self.dice_ui.set_enabled(not self.player.in_lobby)
+        self.current.enter(self.player)
+        play_music('lobby' if self.player.in_lobby else 'dungeon')
+        self._furthest_stage = max(self._furthest_stage, self.STAGES.index(name))
+
     def _show_defeat(self):
         kills = sum(enemy.hp <= 0 for scene in self._scenes.values() for enemy in scene.enemies)
         coins = self.player.coin_count - self._starting_coins
-        self.defeat_menu = DefeatMenu(self.player, stage=self._furthest_stage, kills=kills,
+        stage = self._furthest_stage
+        stage_label = f'Stage {stage}' if stage else 'Lobby'
+        if self.STAGES[stage] == boss_seal_sanctum.NAME:
+            stage_label = 'Boss Arena'
+        self.defeat_menu = DefeatMenu(self.player, stage=stage_label, kills=kills,
                                       coins=coins, duration=self._run_seconds)
 
     def advance(self, delta_time):
@@ -129,12 +144,7 @@ class SceneManager:
             else:
                 door.show_result(True)
         elif door is not None:
-            self.current = self._scenes[door.destination]
-            self.player.in_lobby = door.destination == 'lobby'
-            self.dice_ui.set_enabled(not self.player.in_lobby)
-            self.current.enter(self.player)
-            play_music('lobby' if self.player.in_lobby else 'dungeon')
-            self._furthest_stage = max(self._furthest_stage, self.STAGES.index(door.destination))
+            self._enter_scene(door.destination)
         else:
             menu_is_open = scene.well is not None and scene.well.menu.is_open
             simulation_delta = 0.0 if menu_was_open or menu_is_open else delta_time
