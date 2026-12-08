@@ -3,6 +3,7 @@ from math import hypot
 from pico2d import draw_rectangle
 
 from asset_manager import load_image
+from boss_seal_sanctum import chase_waypoint
 from bounding_box import BoundingBox
 from lobby_map import FOOT_RADIUS
 from player_movement import DOWN, FACING_AXES, LEFT, RIGHT, UP, move_position
@@ -33,7 +34,7 @@ class SealedGeneral(SwordEnemy):
     HEALTH_BAR_OFFSET_Y = 157
 
     MAX_HP = 600
-    AGGRO_RADIUS = 315
+    AGGRO_RADIUS = float('inf')
     MOVE_SPEED = 115
     WALK_FRAME_TIME = 0.13
     ATTACK_FRAME_ENDS = (0.13, 0.31, 0.55, 0.64, 0.78, 0.99)
@@ -63,8 +64,8 @@ class SealedGeneral(SwordEnemy):
     CHOP_CONTACT = {UP: (24, 86), DOWN: (0, -40), LEFT: (-66, -7), RIGHT: (66, -7)}
     CHOP_TRAIL_OFFSET = {UP: (-36, -37), DOWN: (0, -35), LEFT: (0, -2), RIGHT: (0, -2)}
 
-    def __init__(self, position, *, patrol_area=None):
-        super().__init__(position, patrol_area=patrol_area)
+    def __init__(self, position):
+        super().__init__(position)
         art = 'asset/monsters/sealed_general'
         self._chop = SwordAttack(
             load_image(f'{art}/chop.png'), load_image(f'{art}/flash_chop.png'),
@@ -78,7 +79,16 @@ class SealedGeneral(SwordEnemy):
         super().update(delta_time)
         self._chop_cooldown = max(0.0, self._chop_cooldown - delta_time)
 
+    def _chase(self, dx, dy, distance, delta_time, can_step):
+        x, y = chase_waypoint(self.x, self.foot_y, self.x + dx, self.foot_y + dy)
+        dx, dy = x - self.x, y - self.foot_y
+        self.facing = self._facing_toward(dx, dy)
+        super()._chase(dx, dy, hypot(dx, dy), delta_time, can_step)
+
     def _try_attack(self, body, dx, dy, can_move):
+        target = self.x + dx, self.foot_y + dy
+        if chase_waypoint(self.x, self.foot_y, *target) != target:
+            return False
         if hypot(dx, dy) < self.CHOP_RANGE[0]:
             return super()._try_attack(body, dx, dy, can_move)
         if self._cooldown > 0 or self._chop_cooldown > 0:
@@ -94,8 +104,7 @@ class SealedGeneral(SwordEnemy):
         travel = min(self.CHOP_DASH_DISTANCE, forward - lead_x * axis_x - lead_y * axis_y)
         start = (self.x, self.foot_y)
         destination = move_position(
-            start, (axis_x, axis_y), travel, foot_offset_y=0, max_step=6,
-            can_move=lambda x, y: self._in_patrol_area(x, y) and can_move(x, y),
+            start, (axis_x, axis_y), travel, foot_offset_y=0, max_step=6, can_move=can_move,
         )
         if not self._chop_bounds(*destination).expanded(FOOT_RADIUS).contains(self.x + dx, self.foot_y + dy):
             return False

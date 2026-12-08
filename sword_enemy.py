@@ -75,7 +75,10 @@ class SwordEnemy(Enemy):
 
         self.facing = self._facing_toward(dx, dy)
         if not self._try_attack(body, dx, dy, can_move):
-            self._walk_toward(dx, dy, distance, self.MOVE_SPEED, delta_time, can_step)
+            self._chase(dx, dy, distance, delta_time, can_step)
+
+    def _chase(self, dx, dy, distance, delta_time, can_step):
+        self._walk_toward(dx, dy, distance, self.MOVE_SPEED, delta_time, can_step)
 
     def _try_attack(self, body, dx, dy, can_move):
         # Use a small inset when deciding to swing, so the target is in reach before the wind-up.

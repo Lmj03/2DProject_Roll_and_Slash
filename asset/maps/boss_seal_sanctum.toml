@@ -6,7 +6,16 @@ entry = [836, 285]
 
 [boss]
 spawn = [836, 610]
-patrol_area = [170, 245, 1502, 685]
+
+[boss.passages.south_gate]
+bounds = [728, 0, 944, 230]
+opening = [774, 898]
+approach = [836, 267]
+
+[boss.passages.north_steps]
+bounds = [641, 683, 1031, 941]
+opening = [675, 997]
+approach = [836, 630]
 
 [doors]
 return_to_lobby = [755, 19, 917, 55]

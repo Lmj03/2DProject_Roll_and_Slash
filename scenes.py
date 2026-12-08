@@ -269,7 +269,7 @@ def create_boss_seal_sanctum_scene(player, dice_ui):
     world = game_world.GameWorld()
     camera = Camera((CANVAS_WIDTH, CANVAS_HEIGHT), arena.SIZE)
     door = MapDoor(player, arena.RETURN_AREA, '[E] Return to Lobby', destination='lobby', camera=camera)
-    boss = SealedGeneral(arena.BOSS_SPAWN, patrol_area=arena.BOSS_PATROL_AREA)
+    boss = SealedGeneral(arena.BOSS_SPAWN)
     world.add(MapBackground(f'{arena.NAME}.png', arena.SIZE), game_world.BACKGROUND)
     world.add(ChopWarning(boss), game_world.GROUND)
     world.add(boss, game_world.OBJECTS, foot_y=lambda: boss.foot_y)
