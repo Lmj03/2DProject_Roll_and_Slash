@@ -13,8 +13,8 @@ from player_movement import DOWN, LEFT, RIGHT, UP
 class SwordAttack:
     motion: Image
     flash: Image
-    vertical_trail: Image
-    horizontal_trail: Image
+    vertical_trail: Image | None
+    horizontal_trail: Image | None
     frame_ends: tuple[float, ...]
     damage: int
     cooldown: float

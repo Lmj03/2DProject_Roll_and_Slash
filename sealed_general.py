@@ -1,3 +1,4 @@
+from bisect import bisect_right
 from math import hypot
 
 from pico2d import draw_rectangle
@@ -64,6 +65,19 @@ class SealedGeneral(SwordEnemy):
     CHOP_CONTACT = {UP: (24, 86), DOWN: (0, -40), LEFT: (-66, -7), RIGHT: (66, -7)}
     CHOP_TRAIL_OFFSET = {UP: (-36, -37), DOWN: (0, -35), LEFT: (0, -2), RIGHT: (0, -2)}
 
+    SEAL_RANGE = 420
+    SEAL_STILL_TIME = 0.65
+    SEAL_STILL_RADIUS = 12
+    SEAL_PLANT = 0.30
+    SEAL_BURST = 1.10
+    SEAL_FRAME_ENDS = (0.14, SEAL_PLANT, 0.56, SEAL_BURST, 1.23, 1.58)
+    SEAL_GROUND_FRAMES = (SEAL_PLANT, 0.54, 0.82, SEAL_BURST, 1.23, 1.41)
+    SEAL_WIDTH, SEAL_HEIGHT = 240, 200
+    SEAL_RADIUS_X, SEAL_RADIUS_Y = 78, 45
+    SEAL_DAMAGE = 40
+    SEAL_RECOVERY = 1.05
+    SEAL_COOLDOWN = 4.5
+
     def __init__(self, position):
         super().__init__(position)
         art = 'asset/monsters/sealed_general'
@@ -74,10 +88,31 @@ class SealedGeneral(SwordEnemy):
             hit_frame=4, trail_start=3, trail_frames=3,
         )
         self._chop_cooldown = 0.0
+        self._seal = SwordAttack(
+            load_image(f'{art}/seal.png'), load_image(f'{art}/flash_seal.png'),
+            None, None, self.SEAL_FRAME_ENDS, self.SEAL_DAMAGE, self.SEAL_RECOVERY,
+            hit_frame=4, trail_start=0, trail_frames=0,
+        )
+        self._seal_ground = load_image(f'{art}/seal_ground.png')
+        self._seal_cooldown = 0.0
+        self._seal_target = None
+        self._player_anchor = None
+        self._player_still_time = 0.0
 
     def update(self, delta_time):
         super().update(delta_time)
         self._chop_cooldown = max(0.0, self._chop_cooldown - delta_time)
+        self._seal_cooldown = max(0.0, self._seal_cooldown - delta_time)
+
+    def act(self, player, delta_time, can_move):
+        position = (player.x, player.y - player.FOOT_OFFSET_Y)
+        anchor = self._player_anchor
+        if anchor is None or hypot(position[0] - anchor[0], position[1] - anchor[1]) > self.SEAL_STILL_RADIUS:
+            self._player_anchor = position
+            self._player_still_time = 0.0
+        else:
+            self._player_still_time += delta_time
+        super().act(player, delta_time, can_move)
 
     def _chase(self, dx, dy, distance, delta_time, can_step):
         x, y = chase_waypoint(self.x, self.foot_y, self.x + dx, self.foot_y + dy)
@@ -89,7 +124,14 @@ class SealedGeneral(SwordEnemy):
         target = self.x + dx, self.foot_y + dy
         if chase_waypoint(self.x, self.foot_y, *target) != target:
             return False
-        if hypot(dx, dy) < self.CHOP_RANGE[0]:
+        distance = hypot(dx, dy)
+        if (self._cooldown <= 0 and self._seal_cooldown <= 0 and distance <= self.SEAL_RANGE
+                and self._player_still_time >= self.SEAL_STILL_TIME):
+            self._seal_cooldown = self.SEAL_COOLDOWN
+            self._seal_target = None
+            self._start_attack(self._seal)
+            return True
+        if distance < self.CHOP_RANGE[0]:
             return super()._try_attack(body, dx, dy, can_move)
         if self._cooldown > 0 or self._chop_cooldown > 0:
             return False
@@ -116,12 +158,34 @@ class SealedGeneral(SwordEnemy):
         return True
 
     def _advance_attack(self, player, body, delta_time, can_move):
+        if self._attack is self._seal:
+            self._advance_seal(player, delta_time, can_move)
+            return
         if self._attack is self._chop:
             player_foot_y = player.y - player.FOOT_OFFSET_Y
             self._advance_chop_dash(delta_time, self._movement_check(player.x, player_foot_y, can_move))
-            body = BoundingBox(player.x - FOOT_RADIUS, player_foot_y - FOOT_RADIUS,
-                               player.x + FOOT_RADIUS, player_foot_y + FOOT_RADIUS)
+            body = self._player_footbox(player.x, player_foot_y)
         super()._advance_attack(player, body, delta_time, can_move)
+
+    @staticmethod
+    def _player_footbox(x, y):
+        return BoundingBox(x - FOOT_RADIUS, y - FOOT_RADIUS, x + FOOT_RADIUS, y + FOOT_RADIUS)
+
+    def _advance_seal(self, player, delta_time, can_move):
+        started = self._attack_time + 1e-9
+        end = started + delta_time
+        x, y = player.x, player.y - player.FOOT_OFFSET_Y
+        if self._seal_target is None and end >= self.SEAL_PLANT:
+            self._seal_target = (x, y)
+        # A ground burst hits once at ignition and has no attacker for the sword parry.
+        if started < self.SEAL_BURST <= end and self._seal_bounds().ellipse_overlaps(self._player_footbox(x, y)):
+            player.take_damage(self._seal.damage, apply_defense=True)
+        super()._advance_attack(player, None, delta_time, can_move)
+
+    def _seal_bounds(self):
+        x, y = self._seal_target
+        return BoundingBox(x - self.SEAL_RADIUS_X, y - self.SEAL_RADIUS_Y,
+                           x + self.SEAL_RADIUS_X, y + self.SEAL_RADIUS_Y)
 
     def _advance_chop_dash(self, delta_time, can_step):
         start = max(self.CHOP_WINDUP, self._attack_time)
@@ -145,6 +209,10 @@ class SealedGeneral(SwordEnemy):
                            x + self.CHOP_IMPACT_HALF_WIDTH, y + self.CHOP_IMPACT_HALF_HEIGHT)
 
     def attack_box(self):
+        if self._attack is self._seal:
+            if self._attack_time is not None and self._attack_frame() == self._seal.hit_frame:
+                return self._seal_bounds()
+            return None
         if self._attack is not self._chop:
             return super().attack_box()
         if self._attack_time is not None and self._attack_frame() == self._chop.hit_frame:
@@ -157,9 +225,18 @@ class SealedGeneral(SwordEnemy):
             x, y = x + offset_x, y + offset_y
         super()._draw_trail(frame, x, y)
 
-    def draw_chop_warning(self, camera):
-        if self._attack_time is None or self._attack is not self._chop or self._attack_time >= self.CHOP_IMPACT:
+    def draw_ground_effects(self, camera):
+        if self._attack_time is None:
             return
+        if self._attack is self._seal and self._seal_target is not None:
+            frame = bisect_right(self.SEAL_GROUND_FRAMES, self._attack_time + 1e-9) - 1
+            if frame >= 0:
+                x, y = camera.project(*self._seal_target)
+                self._seal_ground.clip_draw(frame * self.SEAL_WIDTH, 0, self.SEAL_WIDTH, self.SEAL_HEIGHT, x, y)
+        elif self._attack is self._chop and self._attack_time < self.CHOP_IMPACT:
+            self._draw_chop_warning(camera)
+
+    def _draw_chop_warning(self, camera):
         x, y = self._chop_start
         end_x, end_y = self._chop_destination
         half_width = self.CHOP_LANE_HALF_WIDTH
@@ -177,9 +254,9 @@ class SealedGeneral(SwordEnemy):
             draw_rectangle(left, bottom, right, top, *color)
 
 
-class ChopWarning:
+class BossGroundEffects:
     def __init__(self, boss):
         self.boss = boss
 
     def draw(self, camera):
-        self.boss.draw_chop_warning(camera)
+        self.boss.draw_ground_effects(camera)
