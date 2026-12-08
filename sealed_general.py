@@ -66,7 +66,7 @@ class SealedGeneral(SwordEnemy):
     CHOP_TRAIL_OFFSET = {UP: (-36, -37), DOWN: (0, -35), LEFT: (0, -2), RIGHT: (0, -2)}
 
     SEAL_RANGE = 420
-    SEAL_STILL_TIME = 0.65
+    SEAL_STILL_TIME = 0.40
     SEAL_STILL_RADIUS = 12
     SEAL_PLANT = 0.30
     SEAL_BURST = 1.10
