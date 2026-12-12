@@ -1,3 +1,4 @@
+from bounding_box import BoundingBox
 from collision import _polygon_location
 from map_layout import depth_sprite_placement, load_layout, patrol_areas, patrol_routes, points
 
@@ -8,6 +9,7 @@ _OBSTACLES = _LAYOUT['obstacles']
 
 SIZE = tuple(_LAYOUT['map']['size'])
 ENTRY = tuple(_LAYOUT['map']['entry'])
+BOSS_EXIT_AREA = BoundingBox(*_LAYOUT['doors']['boss_exit_area'])
 
 ENTRY_COURT = _AREAS['entry_court']
 SEAL_COURT = _AREAS['seal_court']

@@ -260,7 +260,11 @@ def create_seal_forecourt_scene(player, dice_ui):
         world.add(lantern, game_world.OBJECTS, foot_y=lambda y=foot_y: y)
     world.add(player, game_world.OBJECTS, foot_y=lambda: player.y - player.FOOT_OFFSET_Y)
     add_hud(world, player, dice_ui)
-    return Scene(world, seal_forecourt.ENTRY, player.RIGHT,
+    door = MapDoor(player, seal_forecourt.BOSS_EXIT_AREA, '[E] Enter Boss Arena',
+                   destination=boss_seal_sanctum.NAME, camera=camera,
+                   locked_label=lambda: remaining_enemies_label(enemies))
+    world.add(door, game_world.UI)
+    return Scene(world, seal_forecourt.ENTRY, player.RIGHT, doors=(door,),
                  enemies=enemies, can_move=seal_forecourt.can_walk, camera=camera)
 
 
@@ -292,8 +296,8 @@ def create_lobby_scene(player, dice_ui):
     campfire = Campfire()
     dummy = TrainingDummy()
     world = create_lobby_world(player, dice_ui, well, campfire, dummy)
-    door = MapDoor(player, BoundingBox(*lobby_map.NORTH_DOOR_AREA), '[E] Enter Boss Arena',
-                   destination=boss_seal_sanctum.NAME)
+    door = MapDoor(player, BoundingBox(*lobby_map.NORTH_DOOR_AREA), '[E] Enter Outer Fortress',
+                   destination='outer_fortress')
     world.add(door, game_world.UI)
     save_door = SaveDoor(player, BoundingBox(*lobby_map.SOUTH_SAVE_AREA))
     world.add(save_door, game_world.UI)
