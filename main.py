@@ -44,8 +44,13 @@ def main():
                 if manager is not None:
                     menu = None
                     previous_time = time.perf_counter()
-            elif not manager.advance(delta_time):
-                break
+            else:
+                if not manager.advance(delta_time):
+                    break
+                if manager.return_to_main_menu:
+                    manager = None
+                    menu = MainMenu(CANVAS_WIDTH, CANVAS_HEIGHT, save_available=has_save())
+                    play_music('lobby')
 
             clear_canvas()
             if manager is None:

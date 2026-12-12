@@ -1,11 +1,12 @@
 from collections import defaultdict, deque
 
 import boss_seal_sanctum
-import key_handle_events
+from key_handle_events import GameInputAction, handle_events
 from run_result_menu import ResultAction, RunResultMenu
 from dice_ui import DiceRollUI
 from game_audio import play_music
 from lobby_map import CANVAS_HEIGHT, CANVAS_WIDTH, PLAYER_START
+from pause_menu import PauseAction, PauseMenu
 from save_game import SaveError, save_game, saved_int, saved_number
 from scenes import (
     create_boss_seal_sanctum_scene,
@@ -38,6 +39,8 @@ class SceneManager:
         self.current = self._scenes['lobby']
         play_music('lobby')
         self.result_menu = None
+        self.pause_menu = None
+        self.return_to_main_menu = False
         self._furthest_stage = 0
         self._starting_coins = player.coin_count
         self._spent_coins = 0
@@ -121,7 +124,27 @@ class SceneManager:
         self.result_menu = RunResultMenu(self.player, stage=stage_label, kills=kills,
                                          coins=coins, duration=self._run_seconds, cleared=cleared)
 
+    def _advance_pause_menu(self):
+        action = self.pause_menu.handle_events()
+        if action is None:
+            return True
+        self.pause_menu.close()
+        self.pause_menu = None
+        if action == PauseAction.QUIT:
+            return False
+
+        if action == PauseAction.LOBBY:
+            self.player.revive()
+            self._start_run()
+        elif action == PauseAction.MAIN_MENU:
+            self.return_to_main_menu = True
+        else:
+            self.player.reset_inputs()
+        return True
+
     def advance(self, delta_time):
+        if self.pause_menu is not None:
+            return self._advance_pause_menu()
         if self.result_menu is not None:
             action = self.result_menu.handle_events()
             if action == ResultAction.QUIT:
@@ -143,10 +166,13 @@ class SceneManager:
         interactions = scene.interactions
         menu_was_open = any(interaction.menu.is_open for interaction in interactions)
         coins_before_input = self.player.coin_count
-        key_handle_events.handle_events(self.player, interactions=interactions, doors=scene.doors)
+        action = handle_events(self.player, interactions=interactions, doors=scene.doors)
         self._spent_coins += coins_before_input - self.player.coin_count
-        if not key_handle_events.running:
+        if action == GameInputAction.QUIT:
             return False
+        if action == GameInputAction.PAUSE:
+            self.pause_menu = PauseMenu()
+            return True
 
         door = next((door for door in scene.doors if door.take_request()), None)
         if door is not None and door is scene.save_door:
@@ -174,7 +200,9 @@ class SceneManager:
         self.current.world.draw(self.current.camera, shake=self.player.hit_shake.offset)
 
     def draw(self):
-        if self.result_menu is None:
-            self._draw_current()
-        else:
+        if self.pause_menu is not None:
+            self.pause_menu.draw(self._draw_current)
+        elif self.result_menu is not None:
             self.result_menu.draw(self._draw_current)
+        else:
+            self._draw_current()

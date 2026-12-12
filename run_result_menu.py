@@ -81,9 +81,9 @@ class RunResultMenu:
 
     def handle_events(self):
         for event in get_events():
-            if event.type == SDL_QUIT or (event.type == SDL_KEYDOWN and event.key == SDLK_ESCAPE):
+            if event.type == SDL_QUIT:
                 return ResultAction.QUIT
-            if event.type == SDL_KEYDOWN and event.key in (SDLK_RETURN, SDLK_KP_ENTER):
+            if event.type == SDL_KEYDOWN and event.key in (SDLK_RETURN, SDLK_KP_ENTER, SDLK_ESCAPE):
                 return ResultAction.CONTINUE
             if event.type == SDL_MOUSEBUTTONDOWN and event.button == SDL_BUTTON_LEFT:
                 if self.button.contains(event.x, CANVAS_HEIGHT - 1 - event.y):
