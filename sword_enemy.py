@@ -30,6 +30,7 @@ class SwordEnemy(Enemy):
     TRAIL_FRAMES = 2
     TRAIL_BEHIND = ()
     SHADOW_SIZE = (49, 8)
+    SHOW_OVERHEAD_HEALTH_BAR = True
     ROWS = {UP: 0, DOWN: 1, LEFT: 2, RIGHT: 3}
 
     def __init__(self, position, *, patrol=(), patrol_area=None):
@@ -150,7 +151,7 @@ class SwordEnemy(Enemy):
             self._draw_body(sheet, flash_sheet, frame, self.ROWS[self.facing], cell, x, y, draw_size)
             if trail_active and not trail_behind:
                 self._draw_trail(frame, x, y)
-            if self.hp > 0:
+            if self.hp > 0 and self.SHOW_OVERHEAD_HEALTH_BAR:
                 self._draw_health_bar(x, foot_y)
         self._draw_damage_popups(camera)
 

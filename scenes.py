@@ -280,6 +280,8 @@ def create_boss_seal_sanctum_scene(player, dice_ui):
     lintel = MapObjectSprite(*arena.GATE_LINTEL, arena.SIZE[1])
     world.add(lintel, game_world.FOREGROUND)
     add_hud(world, player, dice_ui)
+    health_bar = ui.BossHealthBar(boss, 'SEALED GENERAL', center_x=CANVAS_WIDTH / 2, top=CANVAS_HEIGHT - 16)
+    world.add(health_bar, game_world.UI)
     world.add(door, game_world.UI)
     return Scene(world, arena.ENTRY, player.UP, doors=(door,), enemies=(boss,),
                  can_move=arena.can_walk, camera=camera)

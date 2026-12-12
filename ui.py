@@ -4,7 +4,7 @@ from math import ceil
 from buffs import BUFF_SPECS
 from coin_drops import COIN_SPRITE_PATH
 from damage_popups import format_health_value
-from dice_ui import draw_cooldown_mask
+from dice_ui import DiceSlot, draw_cooldown_mask
 
 from pico2d import TTF_SizeUTF8
 from sdl2 import SDL_SetTextureColorMod
@@ -18,8 +18,8 @@ class HealthBar:
     FILL_RIGHT_INSET = 1
     FILL_OFFSET_Y = 11
 
-    def __init__(self, player, left=32, bottom=32):
-        self.player = player
+    def __init__(self, target, left=32, bottom=32):
+        self.target = target
         self.left = left
         self.bottom = bottom
         self.frame = load_image('asset/health_bar_frame.png')
@@ -34,17 +34,22 @@ class HealthBar:
     def height(self):
         return round(self.frame.h * self.SCALE)
 
+    @property
+    def max_hp(self):
+        return self.target.max_hp
+
     def draw(self):
         frame_width, frame_height = self.width, self.height
         self.frame.draw(self.left + frame_width / 2, self.bottom + frame_height / 2,
                         frame_width, frame_height)
 
-        max_hp = max(0, self.player.max_hp)
-        hp = max(0, min(self.player.hp, max_hp))
+        max_hp = max(0, self.max_hp)
+        hp = max(0, min(self.target.hp, max_hp))
         ratio = hp / max_hp if max_hp else 0
-        fill_left = self.left + round(self.FILL_OFFSET_X * self.SCALE)
+        horizontal_scale = frame_width / self.frame.w
+        fill_left = self.left + round(self.FILL_OFFSET_X * horizontal_scale)
         fill_bottom = self.bottom + round(self.FILL_OFFSET_Y * self.SCALE)
-        fill_width = round((self.frame.w - self.FILL_OFFSET_X - self.FILL_RIGHT_INSET) * self.SCALE)
+        fill_width = round((self.frame.w - self.FILL_OFFSET_X - self.FILL_RIGHT_INSET) * horizontal_scale)
         fill_height = round(self.fill.h * self.SCALE)
         width = round(self.fill.w * ratio)
         draw_width = round(fill_width * ratio)
@@ -63,6 +68,32 @@ class HealthBar:
         y = fill_bottom + fill_height / 2
         self.font.draw(x + 1, y - 1, text, (25, 17, 15))
         self.font.draw(x, y, text, (248, 237, 211))
+
+
+class BossHealthBar(HealthBar):
+    WIDTH = 640
+    SCALE = 1.05
+
+    def __init__(self, boss, name, *, center_x, top):
+        super().__init__(boss, left=center_x - self.WIDTH / 2)
+        self.bottom = top - self.height
+        self.center_x = center_x
+        self.name_y = self.bottom - 15
+        self.name = name
+        self.name_font = load_font(16)
+
+    @property
+    def width(self):
+        return self.WIDTH
+
+    @property
+    def max_hp(self):
+        return self.target.MAX_HP
+
+    def draw(self):
+        if self.target.hp > 0:
+            super().draw()
+            DiceSlot._draw_label(self.name_font, self.name, self.center_x, self.name_y, (248, 221, 177))
 
 
 class CoinCounter:
