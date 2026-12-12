@@ -1,16 +1,23 @@
 from lobby_map import (
     CANVAS_HEIGHT, COURTYARD, FOOT_RADIUS, FORGE_WALLS, SOLID_ELLIPSES,
     CAMPFIRE_POSITION, CAMPFIRE_DAMAGE_RADII,
-    WELL_FOOTPRINT, WELL_INTERACTION_MARGIN,
+    ANVIL_FOOTPRINT, ANVIL_INTERACTION_MARGIN, WELL_FOOTPRINT, WELL_INTERACTION_MARGIN,
 )
 
 
 def can_interact_with_well(x, foot_y):
-    cx, cy, rx, ry = WELL_FOOTPRINT
+    return _can_reach_lobby_obstacle(x, foot_y, WELL_FOOTPRINT, WELL_INTERACTION_MARGIN)
+
+
+def can_interact_with_anvil(x, foot_y):
+    return _can_reach_lobby_obstacle(x, foot_y, ANVIL_FOOTPRINT, ANVIL_INTERACTION_MARGIN)
+
+
+def _can_reach_lobby_obstacle(x, foot_y, footprint, margin):
+    cx, cy, rx, ry = footprint
     y = CANVAS_HEIGHT - foot_y
     return can_walk_in_lobby(x, foot_y) and (
-        ((x - cx) / (rx + WELL_INTERACTION_MARGIN)) ** 2
-        + ((y - cy) / (ry + WELL_INTERACTION_MARGIN)) ** 2 <= 1
+        ((x - cx) / (rx + margin)) ** 2 + ((y - cy) / (ry + margin)) ** 2 <= 1
     )
 
 

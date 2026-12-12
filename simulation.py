@@ -37,7 +37,7 @@ def advance_simulation(player, dice_ui, delta_time, can_move=can_walk_in_lobby, 
         if combat_targets or (coin_drops is not None and coin_drops.positions):
             step = min(step, COMBAT_STEP)
         if dice_ui.enabled:
-            for slot in (dice_ui.sword, dice_ui.buff):
+            for slot in dice_ui.slots:
                 if slot.roll_elapsed is not None:
                     step = min(step, max(1e-9, slot.ROLL_DURATION - slot.roll_elapsed))
                 elif slot.cooldown_remaining > 0:

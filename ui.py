@@ -198,11 +198,12 @@ class BuffStatusBar:
         self.font = load_font(12)
 
     def draw(self):
-        active = self.player.buffs.active
-        if active is None:
-            return
+        for index, active in enumerate(self.player.buffs.effects):
+            self._draw_buff(active, self.left + index * 146)
+
+    def _draw_buff(self, active, left):
         spec = BUFF_SPECS[active.kind]
-        center_x = self.left + self.DRAW_SIZE / 2
+        center_x = left + self.DRAW_SIZE / 2
         center_y = self.bottom + self.DRAW_SIZE / 2
         self.sheet.clip_draw(
             spec.icon_index * self.CELL_SIZE, 0, self.CELL_SIZE, self.CELL_SIZE,
@@ -211,7 +212,7 @@ class BuffStatusBar:
         self._draw_duration(active, center_x, center_y)
         amount = spec.amount_per_face * active.face * 100
         unit = '%' if spec.multiplicative else '%p'
-        text_left = self.left + self.DRAW_SIZE + 8
+        text_left = left + self.DRAW_SIZE + 8
         self._draw_text(f'{spec.label} +{amount:g}{unit}', text_left, self.bottom + 33)
         seconds = ceil(active.remaining * 10) / 10
         self._draw_text(f'{seconds:.1f}s', text_left, self.bottom + 13)

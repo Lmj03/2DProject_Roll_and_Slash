@@ -4,6 +4,7 @@ from map_layout import load_layout, points, sprite_placement
 _LAYOUT = load_layout('lobby')
 _OBSTACLES = _LAYOUT['obstacles']
 _WELL = _OBSTACLES['well']
+_ANVIL = _OBSTACLES['anvil']
 
 CANVAS_WIDTH, CANVAS_HEIGHT = _LAYOUT['map']['size']
 PLAYER_START = tuple(_LAYOUT['map']['entry'])
@@ -15,7 +16,9 @@ FOOT_RADIUS = 9
 CAMPFIRE_POSITION = tuple(_OBSTACLES['campfire']['position_world'])
 CAMPFIRE_DAMAGE_RADII = tuple(_OBSTACLES['campfire']['damage_radii'])
 TRAINING_DUMMY_POSITION = tuple(_OBSTACLES['training_dummy']['position_world'])
-ANVIL_FOOTPRINT = tuple(_OBSTACLES['anvil']['ellipse'])
+ANVIL_FOOTPRINT = tuple(_ANVIL['ellipse'])
+ANVIL_INTERACTION_MARGIN = _ANVIL['interaction_margin']
+ANVIL_PROMPT_POSITION = tuple(_ANVIL['prompt_world'])
 WELL_FOOTPRINT = tuple(_WELL['ellipse'])
 WELL_INTERACTION_MARGIN = _WELL['interaction_margin']
 WELL_PROMPT_POSITION = tuple(_WELL['prompt_world'])

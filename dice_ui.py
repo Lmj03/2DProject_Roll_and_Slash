@@ -153,18 +153,46 @@ class DiceRollUI:
         self.frame = load_image('asset/dice_slot_frame.png')
         self.cooldown_mask = load_image('asset/dice_cooldown_mask.png')
         self.font = load_font(14)
-        bottom = top - DiceSlot.HEIGHT
-        left = right - DiceSlot.WIDTH * 2 - self.GAP
-        self.sword = DiceSlot('sword', left, bottom, cooldown=self.SWORD_COOLDOWN)
-        self.buff = DiceSlot(player.buff_dice_type, left + DiceSlot.WIDTH + self.GAP,
-                             bottom, cooldown=self.BUFF_COOLDOWN)
+        self.right = right
+        self.bottom = top - DiceSlot.HEIGHT
+        self.sword = DiceSlot('sword', 0, self.bottom, cooldown=self.SWORD_COOLDOWN)
+        self.buff = DiceSlot(player.buff_dice_type, 0, self.bottom, cooldown=self.BUFF_COOLDOWN)
+        self.extra_buff = None
+        self.sync_equipment()
+
+    @property
+    def slots(self):
+        if self.extra_buff is None:
+            return self.sword, self.buff
+        return self.sword, self.buff, self.extra_buff
+
+    def sync_equipment(self):
+        self.buff.set_type(self.player.buff_dice_type)
+        kind = self.player.extra_buff_dice_type
+        if kind is None:
+            self.extra_buff = None
+        elif self.extra_buff is None:
+            self.extra_buff = DiceSlot(kind, 0, self.bottom, cooldown=self.BUFF_COOLDOWN)
+        else:
+            self.extra_buff.set_type(kind)
+
+        slots = self.slots
+        stride = DiceSlot.WIDTH + self.GAP
+        left = self.right + self.GAP - len(slots) * stride
+        for index, slot in enumerate(slots):
+            slot.left = left + index * stride
+            base = self.SWORD_COOLDOWN if slot is self.sword else self.BUFF_COOLDOWN
+            duration = base * (1 - self.player.dice_cooldown_reduction)
+            if duration != slot.cooldown_duration:
+                slot.cooldown_remaining *= duration / slot.cooldown_duration
+                slot.cooldown_duration = duration
 
     def set_enabled(self, enabled):
         self.enabled = enabled
         self.update(0.0)
 
     def update(self, delta_time):
-        self.buff.set_type(self.player.buff_dice_type)
+        self.sync_equipment()
         if not self.enabled:
             return
         face = self.sword.update(delta_time)
@@ -174,13 +202,14 @@ class DiceRollUI:
                 self.player.sword_stacks[index] + 1,
                 self.player.sword_max_stacks[index],
             )
-        face = self.buff.update(delta_time)
-        if face is not None:
-            self.player.buffs.apply(self.buff.kind, face)
-        for slot in (self.sword, self.buff):
+        for slot in self.slots[1:]:
+            face = slot.update(delta_time)
+            if face is not None:
+                self.player.buffs.apply(slot.kind, face, keep_other=self.extra_buff is not None)
+        for slot in self.slots:
             slot.roll()
 
     def draw(self):
         footer = None if self.enabled else 'LOBBY'
-        self.sword.draw(self.frame, self.font, footer=footer, cooldown_mask=self.cooldown_mask)
-        self.buff.draw(self.frame, self.font, footer=footer, cooldown_mask=self.cooldown_mask)
+        for slot in self.slots:
+            slot.draw(self.frame, self.font, footer=footer, cooldown_mask=self.cooldown_mask)

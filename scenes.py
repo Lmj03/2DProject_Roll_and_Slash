@@ -16,9 +16,11 @@ from bounding_box import BoundingBox
 from camera import Camera
 from campfire import Campfire
 from coin_drops import CoinDrops
-from collision import can_walk_in_lobby
+from collision import can_interact_with_anvil, can_walk_in_lobby
 from collision_debug import CollisionDebug
 from dice_ui import DiceRollUI
+from forge_upgrade_menu import ForgeUpgradeMenu
+from lobby_interaction import LobbyInteraction
 from lobby_map import CANVAS_HEIGHT, CANVAS_WIDTH
 from map_door import MapDoor, SaveDoor
 from sealed_general import BossGroundEffects, SealedGeneral
@@ -123,6 +125,7 @@ class Scene:
     campfire: Campfire | None = None
     dummy: TrainingDummy | None = None
     save_door: SaveDoor | None = None
+    anvil: LobbyInteraction | None = None
     coin_drops: CoinDrops = field(init=False)
 
     def __post_init__(self):
@@ -130,6 +133,10 @@ class Scene:
         self.world.add(self.coin_drops, game_world.GROUND)
         for enemy in self.enemies:
             enemy.on_defeated = self.coin_drops.spawn
+
+    @property
+    def interactions(self):
+        return tuple(interaction for interaction in (self.well, self.anvil) if interaction is not None)
 
     def enter(self, player):
         player.reset_inputs()
@@ -301,5 +308,8 @@ def create_lobby_scene(player, dice_ui):
     world.add(door, game_world.UI)
     save_door = SaveDoor(player, BoundingBox(*lobby_map.SOUTH_SAVE_AREA))
     world.add(save_door, game_world.UI)
+    anvil = LobbyInteraction(player, ForgeUpgradeMenu(player), can_reach=can_interact_with_anvil,
+                             prompt='[E] Open Forge', prompt_position=lobby_map.ANVIL_PROMPT_POSITION)
+    world.add(anvil, game_world.UI)
     return Scene(world, lobby_map.NORTH_DOOR_RETURN, player.DOWN, doors=(door, save_door),
-                 well=well, campfire=campfire, dummy=dummy, save_door=save_door)
+                 well=well, campfire=campfire, dummy=dummy, save_door=save_door, anvil=anvil)

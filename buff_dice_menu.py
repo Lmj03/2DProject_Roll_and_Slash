@@ -1,6 +1,6 @@
 from pico2d import (
     SDL_BUTTON_LEFT, SDL_KEYDOWN, SDL_MOUSEBUTTONDOWN, SDLK_1, SDLK_4, SDLK_DOWN,
-    SDLK_ESCAPE, SDLK_LEFT, SDLK_RETURN, SDLK_RIGHT, SDLK_UP, draw_rectangle,
+    SDLK_ESCAPE, SDLK_LEFT, SDLK_RETURN, SDLK_RIGHT, SDLK_TAB, SDLK_UP, draw_rectangle,
     get_canvas_height,
 )
 
@@ -18,6 +18,7 @@ class BuffDiceMenu:
         self.player = player
         self.is_open = False
         self.focus = 0
+        self.slot = 0
         self.left = (CANVAS_WIDTH - self.WIDTH) / 2
         self.bottom = (CANVAS_HEIGHT - self.HEIGHT) / 2
         self.frame = load_image('asset/dice_slot_frame.png')
@@ -31,15 +32,23 @@ class BuffDiceMenu:
         ]
 
     def open(self):
-        self.focus = self.KINDS.index(self.player.buff_dice_type)
+        self.slot = 0
+        self.focus = self.KINDS.index(self.player.buff_dice_types[self.slot])
         self.is_open = True
 
     def close(self):
         self.is_open = False
 
     def confirm(self):
-        self.player.buff_dice_type = self.KINDS[self.focus]
-        self.close()
+        self.player.equip_buff_die(self.KINDS[self.focus], self.slot)
+        if self.player.buff_dice_capacity == 1 or self.slot == 1:
+            self.close()
+        else:
+            self._switch_slot()
+
+    def _switch_slot(self):
+        self.slot = 1 - self.slot
+        self.focus = self.KINDS.index(self.player.buff_dice_types[self.slot])
 
     def handle_event(self, event):
         if not self.is_open:
@@ -49,6 +58,8 @@ class BuffDiceMenu:
                 self.close()
             elif event.key == SDLK_RETURN:
                 self.confirm()
+            elif event.key == SDLK_TAB and self.player.buff_dice_capacity > 1:
+                self._switch_slot()
             elif event.key in (SDLK_LEFT, SDLK_UP):
                 self.focus = (self.focus - 1) % len(self.KINDS)
             elif event.key in (SDLK_RIGHT, SDLK_DOWN):
@@ -71,14 +82,20 @@ class BuffDiceMenu:
         draw_rectangle(self.left, self.bottom, right, top, 30, 24, 22, filled=True)
         draw_rectangle(self.left, self.bottom, right, top, 172, 125, 68)
         draw_rectangle(self.left + 3, self.bottom + 3, right - 3, top - 3, 83, 58, 37)
-        DiceSlot._draw_label(self.font, 'CHOOSE BUFF DICE', CANVAS_WIDTH / 2, top - 32,
-                             (248, 237, 211))
+        equipped = self.player.buff_dice_types
+        title = 'CHOOSE BUFF DICE' if len(equipped) == 1 else f'CHOOSE BUFF DIE FOR SLOT {self.slot + 1}'
+        DiceSlot._draw_label(self.font, title, CANVAS_WIDTH / 2, top - 32, (248, 237, 211))
         for index, slot in enumerate(self.options):
-            footer = 'EQUIPPED' if slot.kind == self.player.buff_dice_type else 'SELECT'
+            if len(equipped) > 1 and slot.kind in equipped:
+                footer = f'SLOT {equipped.index(slot.kind) + 1}'
+            else:
+                footer = 'EQUIPPED' if slot.kind in equipped else 'SELECT'
             slot.draw(self.frame, self.font, footer=footer)
             if index == self.focus:
                 draw_rectangle(slot.left - 2, slot.bottom - 2,
                                slot.left + slot.WIDTH + 2, slot.bottom + slot.HEIGHT + 2,
                                248, 207, 130)
-        DiceSlot._draw_label(self.font, '[1-4]: Choose   Enter: Equip   Esc: Close',
-                             CANVAS_WIDTH / 2, self.bottom + 28, (200, 188, 168))
+        controls = '[1-4]: Choose   Enter: Equip   Esc: Close'
+        if len(equipped) > 1:
+            controls = 'Tab: Switch slot   ' + controls
+        DiceSlot._draw_label(self.font, controls, CANVAS_WIDTH / 2, self.bottom + 28, (200, 188, 168))

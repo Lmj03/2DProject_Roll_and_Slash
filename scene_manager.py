@@ -40,6 +40,7 @@ class SceneManager:
         self.result_menu = None
         self._furthest_stage = 0
         self._starting_coins = player.coin_count
+        self._spent_coins = 0
         self._run_seconds = 0.0
 
     def __getstate__(self):
@@ -47,7 +48,8 @@ class SceneManager:
             'player': self.player.__getstate__(),
             'run': (self._furthest_stage, self._starting_coins),
             'run_seconds': self._run_seconds,
-            'dice': (self.dice_ui.sword.__getstate__(), self.dice_ui.buff.__getstate__()),
+            'dice': tuple(slot.__getstate__() for slot in self.dice_ui.slots),
+            'coins_spent': self._spent_coins,
             'coin_drops': {name: tuple(scene.coin_drops.positions) for name, scene in self._scenes.items()},
             'enemies': {
                 name: [(enemy.save_key, enemy.progress_state()) for enemy in scene.enemies]
@@ -62,10 +64,12 @@ class SceneManager:
             x, foot_y = self.player.x, self.player.y - self.player.FOOT_OFFSET_Y
             if not self.current.can_move(x, foot_y) or self.current.dummy.blocks(x, foot_y):
                 self.player.x, self.player.y = PLAYER_START
-            sword, buff = state['dice']
-            self.dice_ui.buff.set_type(self.player.buff_dice_type)
-            self.dice_ui.sword.__setstate__(sword)
-            self.dice_ui.buff.__setstate__(buff)
+            self.dice_ui.sync_equipment()
+            slots, dice = self.dice_ui.slots, state['dice']
+            if len(slots) != len(dice):
+                raise ValueError('Unexpected saved dice count.')
+            for slot, record in zip(slots, dice):
+                slot.__setstate__(record)
 
             drops = state.get('coin_drops', {})
             for name, scene in self._scenes.items():
@@ -79,10 +83,11 @@ class SceneManager:
                         enemy.restore_progress(records.popleft(), scene.can_move)
 
             self._run_seconds = saved_number(state.get('run_seconds', 0.0), 0)
+            self._spent_coins = saved_int(state.get('coins_spent', 0), 0, 2**63 - 1)
             if 'run' in state:
                 stage, coins = state['run']
                 self._furthest_stage = saved_int(stage, 0, len(self.STAGES) - 1)
-                self._starting_coins = saved_int(coins, 0, self.player.coin_count)
+                self._starting_coins = saved_int(coins, 0, self.player.coin_count + self._spent_coins)
             else:
                 # Older saves can still indicate which stage the player reached.
                 self._furthest_stage = max((
@@ -108,7 +113,7 @@ class SceneManager:
             self.player.coin_count += len(drops)
             drops.clear()
         kills = sum(enemy.hp <= 0 for scene in self._scenes.values() for enemy in scene.enemies)
-        coins = self.player.coin_count - self._starting_coins
+        coins = self.player.coin_count + self._spent_coins - self._starting_coins
         stage = self._furthest_stage
         stage_label = f'Stage {stage}' if stage else 'Lobby'
         if self.STAGES[stage] == boss_seal_sanctum.NAME:
@@ -135,8 +140,11 @@ class SceneManager:
             return True
 
         scene = self.current
-        menu_was_open = scene.well is not None and scene.well.menu.is_open
-        key_handle_events.handle_events(self.player, scene.well, doors=scene.doors)
+        interactions = scene.interactions
+        menu_was_open = any(interaction.menu.is_open for interaction in interactions)
+        coins_before_input = self.player.coin_count
+        key_handle_events.handle_events(self.player, interactions=interactions, doors=scene.doors)
+        self._spent_coins += coins_before_input - self.player.coin_count
         if not key_handle_events.running:
             return False
 
@@ -151,7 +159,7 @@ class SceneManager:
         elif door is not None:
             self._enter_scene(door.destination)
         else:
-            menu_is_open = scene.well is not None and scene.well.menu.is_open
+            menu_is_open = any(interaction.menu.is_open for interaction in interactions)
             simulation_delta = 0.0 if menu_was_open or menu_is_open else delta_time
             self._run_seconds += scene.advance(self.player, self.dice_ui, simulation_delta)
         if self.player.hp <= 0:

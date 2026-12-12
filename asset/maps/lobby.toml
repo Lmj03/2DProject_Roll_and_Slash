@@ -30,6 +30,8 @@ prompt_world = [1095, 278]
 
 [obstacles.anvil]
 ellipse = [307, 431, 30, 19]
+interaction_margin = 44
+prompt_world = [307, 335]
 sprite = "forge_anvil"
 image_origin = [271, 358]
 

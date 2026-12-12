@@ -9,6 +9,7 @@ from camera import ScreenShake
 from damage_popups import POPUP_DURATION, add_damage_popup, update_damage_popups
 import player_movement as movement
 from flash_strike import FlashPath, find_flash_landing
+from forge_upgrades import FORGE_UPGRADES
 from player_dash import PlayerDash
 from player_rendering import DOWN_ATTACK_WIDTH_SCALE, PlayerRenderer
 from save_game import saved_int, saved_number
@@ -84,6 +85,11 @@ class player:
         self.sword_stacks = [0] * 6
         self.in_lobby = True
         self.buff_dice_type = 'attack'
+        self.extra_buff_dice_type = None
+        self.dice_cooldown_reduction = 0.0
+        self.forge_crit_bonus = 0.0
+        self.buff_dice_capacity = 1
+        self.forge_purchases = set()
         self.x = 400
         self.y = 300
         self.frame = 0
@@ -127,7 +133,6 @@ class player:
         )
 
     def __getstate__(self):
-        buff = self.buffs.active
         return {
             'stats': {name: getattr(self, name) for name in self.SAVED_STATS},
             'hp': self.hp,
@@ -136,7 +141,11 @@ class player:
             'direction': self.dir,
             'sword_stacks': tuple(self.sword_stacks),
             'buff_dice_type': self.buff_dice_type,
-            'active_buff': (buff.kind, buff.face, buff.remaining) if buff else None,
+            'extra_buff_dice_type': self.extra_buff_dice_type,
+            'active_buffs': tuple((buff.kind, buff.face, buff.remaining) for buff in self.buffs.effects),
+            'forge_purchases': tuple(sorted(self.forge_purchases)),
+            'dice_cooldown_reduction': self.dice_cooldown_reduction,
+            'forge_crit_bonus': self.forge_crit_bonus,
             'attack_combo': self.attack_combo,
         }
 
@@ -159,12 +168,90 @@ class player:
         if kind not in BUFF_SPECS:
             raise ValueError('Unknown saved buff die.')
         self.buff_dice_type = kind
-        self.buffs.active = None
-        if state['active_buff'] is not None:
-            kind, face, duration = state['active_buff']
-            self.buffs.apply(kind, face)
-            self.buffs.active.remaining = saved_number(duration, 0, BUFF_DURATION)
+        self.forge_purchases = set(state.get('forge_purchases', ()))
+        upgrades = {upgrade.attribute: upgrade for upgrade in FORGE_UPGRADES}
+        if not self.forge_purchases <= upgrades.keys():
+            raise ValueError('Unknown saved upgrade.')
+        # One-time upgrades in older saves gave 10% cooldown reduction and 5 pp critical chance.
+        previous_cooldown = 0.10 if 'dice_cooldown_reduction' in self.forge_purchases else 0.0
+        previous_crit = 0.05 if 'base_crit_chance' in self.forge_purchases else 0.0
+        self.dice_cooldown_reduction = saved_number(
+            state.get('dice_cooldown_reduction', previous_cooldown), 0, upgrades['dice_cooldown_reduction'].limit,
+        )
+        self.forge_crit_bonus = saved_number(
+            state.get('forge_crit_bonus', previous_crit), 0, min(upgrades['base_crit_chance'].limit, self.base_crit_chance),
+        )
+        self.buff_dice_capacity = (1 + upgrades['buff_dice_capacity'].amount
+                                  if 'buff_dice_capacity' in self.forge_purchases else 1)
+        extra = state.get('extra_buff_dice_type')
+        if self.buff_dice_capacity == 2:
+            if extra not in BUFF_SPECS or extra == kind:
+                raise ValueError('Invalid saved second buff die.')
+        elif extra is not None:
+            raise ValueError('Second buff die is unavailable.')
+        self.extra_buff_dice_type = extra
+        self.buffs.clear()
+        records = state.get('active_buffs')
+        if records is None:
+            legacy = state.get('active_buff')
+            records = () if legacy is None else (legacy,)
+        if len(records) > self.buff_dice_capacity:
+            raise ValueError('Too many saved buff effects.')
+        for kind, face, duration in records:
+            duration = saved_number(duration, 0, BUFF_DURATION)
+            if duration > 0:
+                self.buffs.apply(kind, face, keep_other=True).remaining = duration
         self.attack_combo = saved_int(state['attack_combo'], 0, len(self.ATTACK_STARTUP_FRAMES) - 1)
+
+    @property
+    def buff_dice_types(self):
+        if self.extra_buff_dice_type is None:
+            return (self.buff_dice_type,)
+        return self.buff_dice_type, self.extra_buff_dice_type
+
+    def equip_buff_die(self, kind, slot):
+        kinds = list(self.buff_dice_types)
+        if kind in kinds:
+            other = kinds.index(kind)
+            kinds[other] = kinds[slot]
+        kinds[slot] = kind
+        self.buff_dice_type = kinds[0]
+        if self.buff_dice_capacity > 1:
+            self.extra_buff_dice_type = kinds[1]
+            self.buffs.keep_equipped(kinds)
+
+    def forge_upgrade_progress(self, upgrade):
+        return getattr(self, upgrade.progress_attribute or upgrade.attribute)
+
+    def forge_upgrade_gain(self, upgrade):
+        if upgrade.limit is None:
+            return upgrade.amount
+
+        remaining = upgrade.limit - self.forge_upgrade_progress(upgrade)
+        if upgrade.attribute == 'base_crit_chance':
+            remaining = min(remaining, 1.0 - self.base_crit_chance)
+        return max(0, min(upgrade.amount, round(remaining, 10)))
+
+    def buy_forge_upgrade(self, index):
+        upgrade = FORGE_UPGRADES[index]
+        gain = self.forge_upgrade_gain(upgrade)
+        if gain == 0 or self.coin_count < upgrade.cost:
+            return False
+
+        attribute = upgrade.attribute
+        value = getattr(self, attribute) + gain
+        setattr(self, attribute, round(value, 10) if upgrade.limit is not None else value)
+        if upgrade.progress_attribute is not None:
+            progress = self.forge_upgrade_progress(upgrade) + gain
+            setattr(self, upgrade.progress_attribute, round(progress, 10))
+        if attribute == 'max_hp':
+            self.hp += gain
+        elif attribute == 'buff_dice_capacity':
+            self.extra_buff_dice_type = next(kind for kind in BUFF_SPECS if kind != self.buff_dice_type)
+            self.buffs.keep_equipped(self.buff_dice_types)
+        self.coin_count -= upgrade.cost
+        self.forge_purchases.add(attribute)
+        return True
 
     def revive(self):
         self.hp = self.max_hp
@@ -174,7 +261,7 @@ class player:
         self._reset_animation()
         self.dir = self.UP
         self.attack_combo = 0
-        self.buffs.active = None
+        self.buffs.clear()
         self.dash = PlayerDash()
         self.damage_popups.clear()
         self.hit_flash_remaining = 0.0
@@ -336,8 +423,8 @@ class player:
         update_damage_popups(self.damage_popups, delta_time)
 
         # Split at expiry so movement uses the buff only for its actual remaining time.
-        if self.buffs.active is not None:
-            active_time = min(delta_time, self.buffs.active.remaining)
+        while delta_time > 0 and self.buffs.effects:
+            active_time = min(delta_time, self.buffs.next_expiry)
             self._update_motion(active_time, can_move)
             self.buffs.update(active_time)
             delta_time -= active_time
