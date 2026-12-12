@@ -2,7 +2,7 @@ from collections import defaultdict, deque
 
 import boss_seal_sanctum
 import key_handle_events
-from defeat_menu import DefeatAction, DefeatMenu
+from run_result_menu import ResultAction, RunResultMenu
 from dice_ui import DiceRollUI
 from game_audio import play_music
 from lobby_map import CANVAS_HEIGHT, CANVAS_WIDTH, PLAYER_START
@@ -37,7 +37,7 @@ class SceneManager:
         }
         self.current = self._scenes['lobby']
         play_music('lobby')
-        self.defeat_menu = None
+        self.result_menu = None
         self._furthest_stage = 0
         self._starting_coins = player.coin_count
         self._run_seconds = 0.0
@@ -101,32 +101,37 @@ class SceneManager:
         play_music('lobby' if self.player.in_lobby else 'dungeon')
         self._furthest_stage = max(self._furthest_stage, self.STAGES.index(name))
 
-    def _show_defeat(self):
+    def _show_result(self, *, cleared=False):
+        if cleared:
+            # Collect the boss drops before the result screen freezes the arena.
+            drops = self.current.coin_drops.positions
+            self.player.coin_count += len(drops)
+            drops.clear()
         kills = sum(enemy.hp <= 0 for scene in self._scenes.values() for enemy in scene.enemies)
         coins = self.player.coin_count - self._starting_coins
         stage = self._furthest_stage
         stage_label = f'Stage {stage}' if stage else 'Lobby'
         if self.STAGES[stage] == boss_seal_sanctum.NAME:
             stage_label = 'Boss Arena'
-        self.defeat_menu = DefeatMenu(self.player, stage=stage_label, kills=kills,
-                                      coins=coins, duration=self._run_seconds)
+        self.result_menu = RunResultMenu(self.player, stage=stage_label, kills=kills,
+                                         coins=coins, duration=self._run_seconds, cleared=cleared)
 
     def advance(self, delta_time):
-        if self.defeat_menu is not None:
-            action = self.defeat_menu.handle_events()
-            if action == DefeatAction.QUIT:
-                self.defeat_menu.close()
+        if self.result_menu is not None:
+            action = self.result_menu.handle_events()
+            if action == ResultAction.QUIT:
+                self.result_menu.close()
                 return False
-            if action == DefeatAction.CONTINUE:
-                self.defeat_menu.close()
+            if action == ResultAction.CONTINUE:
+                self.result_menu.close()
                 self.player.revive()
                 self._start_run()
             else:
-                self.defeat_menu.update(delta_time)
+                self.result_menu.update(delta_time)
             return True
 
         if self.player.hp <= 0:
-            self._show_defeat()
+            self._show_result()
             return True
 
         scene = self.current
@@ -149,15 +154,19 @@ class SceneManager:
             menu_is_open = scene.well is not None and scene.well.menu.is_open
             simulation_delta = 0.0 if menu_was_open or menu_is_open else delta_time
             self._run_seconds += scene.advance(self.player, self.dice_ui, simulation_delta)
-            if self.player.hp <= 0:
-                self._show_defeat()
+        if self.player.hp <= 0:
+            self._show_result()
+        elif self.current is self._scenes[boss_seal_sanctum.NAME] and all(
+            enemy.hp <= 0 for enemy in self.current.enemies
+        ):
+            self._show_result(cleared=True)
         return True
 
     def _draw_current(self):
         self.current.world.draw(self.current.camera, shake=self.player.hit_shake.offset)
 
     def draw(self):
-        if self.defeat_menu is None:
+        if self.result_menu is None:
             self._draw_current()
         else:
-            self.defeat_menu.draw(self._draw_current)
+            self.result_menu.draw(self._draw_current)
