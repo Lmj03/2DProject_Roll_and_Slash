@@ -89,7 +89,9 @@ class ForgeUpgradeMenu:
                              icon_left + size / 2, center_y, size - 8, size - 8)
 
         box = self._buy_button(icon_left, center_y)
-        self.upgrade_font.draw(box.left, center_y + 24, upgrade.name, (248, 237, 211))
+        count = self.player.forge_purchases.get(upgrade.attribute, 0)
+        name = f'{upgrade.name}(+{count})' if count else upgrade.name
+        self.upgrade_font.draw(box.left, center_y + 24, name, (248, 237, 211))
         gain = self.player.forge_upgrade_gain(upgrade)
         effect = upgrade.describe(gain or upgrade.amount)
         if upgrade.attribute in ('base_crit_chance', 'dice_cooldown_reduction'):

@@ -1,4 +1,4 @@
-from math import hypot, isfinite
+from math import hypot, isclose, isfinite
 from random import random
 
 from pico2d import SDL_KEYDOWN, SDL_KEYUP, SDLK_1, SDLK_6, SDLK_LSHIFT, SDLK_a
@@ -62,11 +62,14 @@ class player:
     }
     DAMAGE_POPUP_TIME = POPUP_DURATION
     FOOT_OFFSET_Y = 36  # Distance below the center of an unscaled sprite.
+    STARTING_MAX_HP = 100
+    STARTING_ATTACK_POWER = 50
+    STARTING_CRIT_DAMAGE = 1.50
     SAVED_STATS = ('max_hp', 'base_attack_power', 'base_crit_chance', 'crit_damage_multiplier',
                    'base_defense', 'base_move_speed')
 
     def __init__(self):
-        self.max_hp = 100
+        self.max_hp = self.STARTING_MAX_HP
         self.hp = self.max_hp
         self.coin_count = 0
         self.hit_flash_remaining = 0.0
@@ -75,9 +78,9 @@ class player:
         self.hit_shake = ScreenShake()
         self.damage_popups = []
         self.buffs = BuffState()
-        self.base_attack_power = 50
+        self.base_attack_power = self.STARTING_ATTACK_POWER
         self.base_crit_chance = 0.30  # Probability from 0 to 1.
-        self.crit_damage_multiplier = 1.50  # Total critical damage multiplier.
+        self.crit_damage_multiplier = self.STARTING_CRIT_DAMAGE
         self.base_defense = 50
         self.base_move_speed = self.MOVE_SPEED  # Pixels per second.
         # Skill order: thrust, sweep, dash, counter, spin, flash. Caps are provisional.
@@ -89,7 +92,7 @@ class player:
         self.dice_cooldown_reduction = 0.0
         self.forge_crit_bonus = 0.0
         self.buff_dice_capacity = 1
-        self.forge_purchases = set()
+        self.forge_purchases = {}
         self.x = 400
         self.y = 300
         self.frame = 0
@@ -143,7 +146,7 @@ class player:
             'buff_dice_type': self.buff_dice_type,
             'extra_buff_dice_type': self.extra_buff_dice_type,
             'active_buffs': tuple((buff.kind, buff.face, buff.remaining) for buff in self.buffs.effects),
-            'forge_purchases': tuple(sorted(self.forge_purchases)),
+            'forge_purchases': dict(self.forge_purchases),
             'dice_cooldown_reduction': self.dice_cooldown_reduction,
             'forge_crit_bonus': self.forge_crit_bonus,
             'attack_combo': self.attack_combo,
@@ -168,13 +171,14 @@ class player:
         if kind not in BUFF_SPECS:
             raise ValueError('Unknown saved buff die.')
         self.buff_dice_type = kind
-        self.forge_purchases = set(state.get('forge_purchases', ()))
+        purchases = state.get('forge_purchases', ())
+        purchased = set(purchases)
         upgrades = {upgrade.attribute: upgrade for upgrade in FORGE_UPGRADES}
-        if not self.forge_purchases <= upgrades.keys():
+        if not purchased <= upgrades.keys():
             raise ValueError('Unknown saved upgrade.')
         # One-time upgrades in older saves gave 10% cooldown reduction and 5 pp critical chance.
-        previous_cooldown = 0.10 if 'dice_cooldown_reduction' in self.forge_purchases else 0.0
-        previous_crit = 0.05 if 'base_crit_chance' in self.forge_purchases else 0.0
+        previous_cooldown = 0.10 if 'dice_cooldown_reduction' in purchased else 0.0
+        previous_crit = 0.05 if 'base_crit_chance' in purchased else 0.0
         self.dice_cooldown_reduction = saved_number(
             state.get('dice_cooldown_reduction', previous_cooldown), 0, upgrades['dice_cooldown_reduction'].limit,
         )
@@ -182,7 +186,14 @@ class player:
             state.get('forge_crit_bonus', previous_crit), 0, min(upgrades['base_crit_chance'].limit, self.base_crit_chance),
         )
         self.buff_dice_capacity = (1 + upgrades['buff_dice_capacity'].amount
-                                  if 'buff_dice_capacity' in self.forge_purchases else 1)
+                                  if 'buff_dice_capacity' in purchased else 1)
+        if isinstance(purchases, dict):
+            self.forge_purchases = {
+                attribute: saved_int(count, 1, 2**63 - 1)
+                for attribute, count in purchases.items()
+            }
+        else:
+            self.forge_purchases = self._restore_legacy_forge_counts(state, purchased, upgrades)
         extra = state.get('extra_buff_dice_type')
         if self.buff_dice_capacity == 2:
             if extra not in BUFF_SPECS or extra == kind:
@@ -202,6 +213,26 @@ class player:
             if duration > 0:
                 self.buffs.apply(kind, face, keep_other=True).remaining = duration
         self.attack_combo = saved_int(state['attack_combo'], 0, len(self.ATTACK_STARTUP_FRAMES) - 1)
+
+    def _restore_legacy_forge_counts(self, state, purchased, upgrades):
+        # Recover counts from cumulative effects where older saves recorded only ownership.
+        steps = {
+            'base_attack_power': (self.base_attack_power - self.STARTING_ATTACK_POWER)
+                                 / upgrades['base_attack_power'].amount,
+            'max_hp': (self.max_hp - self.STARTING_MAX_HP) / upgrades['max_hp'].amount,
+            'crit_damage_multiplier': (self.crit_damage_multiplier - self.STARTING_CRIT_DAMAGE)
+                                      / upgrades['crit_damage_multiplier'].amount,
+        }
+        if 'dice_cooldown_reduction' in state:
+            steps['dice_cooldown_reduction'] = self.dice_cooldown_reduction / upgrades['dice_cooldown_reduction'].amount
+        if 'forge_crit_bonus' in state:
+            amount = upgrades['base_crit_chance'].amount
+            count = self.forge_crit_bonus / amount
+            if self.forge_crit_bonus >= 0.05 and not isclose(count, round(count)):
+                # A legacy 5 pp purchase can be followed by purchases of 3 pp each.
+                count = 1 + (self.forge_crit_bonus - 0.05) / amount
+            steps['base_crit_chance'] = count
+        return {attribute: max(1, round(steps.get(attribute, 1))) for attribute in purchased}
 
     @property
     def buff_dice_types(self):
@@ -250,7 +281,7 @@ class player:
             self.extra_buff_dice_type = next(kind for kind in BUFF_SPECS if kind != self.buff_dice_type)
             self.buffs.keep_equipped(self.buff_dice_types)
         self.coin_count -= upgrade.cost
-        self.forge_purchases.add(attribute)
+        self.forge_purchases[attribute] = self.forge_purchases.get(attribute, 0) + 1
         return True
 
     def revive(self):
