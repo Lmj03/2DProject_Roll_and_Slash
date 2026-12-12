@@ -1,4 +1,4 @@
-from math import isfinite
+from math import hypot, isfinite
 from random import random
 
 from pico2d import SDL_KEYDOWN, SDL_KEYUP, SDLK_1, SDLK_6, SDLK_LSHIFT, SDLK_a
@@ -19,7 +19,8 @@ class player:
     MOVE_SPEED = 360.0  # Pixels per second.
     MAX_MOVE_STEP = 6.0
     IDLE_FRAME_TIME = 0.1
-    RUN_FRAME_TIME = 0.02
+    RUN_FRAME_DISTANCE = 16.0  # World pixels per run frame.
+    RUN_FRAME_COUNT = 10
     ATTACK_FRAME_TIME = 0.05
     ATTACK_FRAME_COUNT = 10
     ATTACK_STARTUP_FRAMES = (5, 0, 7)  # Frames before the first hit of each swing.
@@ -87,6 +88,7 @@ class player:
         self.y = 300
         self.frame = 0
         self._animation_time = 0.0
+        self._run_distance = 0.0
         self._attack_key_down = False
         self._attack_queued = False
         self._parry_queued = False
@@ -237,6 +239,7 @@ class player:
     def _reset_animation(self):
         self.frame = 0
         self._animation_time = 0.0
+        self._run_distance = 0.0
         self._attack_queued = False
         self._parry_queued = False
         self._dash_queued = False
@@ -343,7 +346,8 @@ class player:
 
     def _update_motion(self, delta_time, can_move):
         self.dash.update(delta_time)
-        self._animation_time += delta_time
+        if self.state != 'RUN':
+            self._animation_time += delta_time
         if self.state == 'ATTACK':
             delta_time = self._advance_normal_attack(delta_time)
             if delta_time is None:
@@ -381,13 +385,20 @@ class player:
             self._animation_time = delta_time
 
         if self.state == 'RUN':
-            self._move_along((self.move_x, self.move_y), self.move_speed * delta_time, can_move)
-            frame_time, frame_count = self.RUN_FRAME_TIME, 10
-        else:
-            frame_time, frame_count = self.IDLE_FRAME_TIME, 6
+            self._advance_run(delta_time, can_move)
+            return
 
-        self._animation_time %= frame_time * frame_count
-        self.frame = int((self._animation_time + self.ANIMATION_EPSILON) / frame_time) % frame_count
+        self._animation_time %= self.IDLE_FRAME_TIME * 6
+        self.frame = int((self._animation_time + self.ANIMATION_EPSILON) / self.IDLE_FRAME_TIME) % 6
+
+    def _advance_run(self, delta_time, can_move):
+        start_x, start_y = self.x, self.y
+        self._move_along((self.move_x, self.move_y), self.move_speed * delta_time, can_move)
+        moved = hypot(self.x - start_x, self.y - start_y)
+        cycle_distance = self.RUN_FRAME_DISTANCE * self.RUN_FRAME_COUNT
+        self._run_distance = (self._run_distance + moved) % cycle_distance
+        self.frame = int((self._run_distance + self.ANIMATION_EPSILON) /
+                         self.RUN_FRAME_DISTANCE) % self.RUN_FRAME_COUNT
 
     def _advance_normal_attack(self, delta_time):
         while True:
