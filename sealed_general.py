@@ -1,7 +1,5 @@
 from bisect import bisect_right
-from math import hypot
-
-from pico2d import draw_rectangle
+from math import atan2, hypot
 
 from asset_manager import load_image
 from boss_seal_sanctum import RELEASE_BAND, RELEASE_CENTER, RELEASE_RADII, chase_waypoint
@@ -95,6 +93,8 @@ class SealedGeneral(SwordEnemy):
             self.CHOP_FRAME_ENDS, self.CHOP_DAMAGE, self.CHOP_RECOVERY,
             hit_frame=4, trail_start=3, trail_frames=3,
         )
+        self._chop_warning_lane = load_image(f'{art}/chop_warning_lane.png')
+        self._chop_warning_impact = load_image(f'{art}/chop_warning_impact.png')
         self._chop_cooldown = 0.0
         self._seal = SwordAttack(
             load_image(f'{art}/seal.png'), load_image(f'{art}/flash_seal.png'),
@@ -281,21 +281,24 @@ class SealedGeneral(SwordEnemy):
             self._draw_chop_warning(camera)
 
     def _draw_chop_warning(self, camera):
-        x, y = self._chop_start
-        end_x, end_y = self._chop_destination
-        half_width = self.CHOP_LANE_HALF_WIDTH
-        horizontal = self.facing in (LEFT, RIGHT)
-        offset_x, offset_y = self.CHOP_CONTACT[self.facing]
-        if horizontal:
-            lane = BoundingBox(min(x, end_x + offset_x), y - half_width,
-                               max(x, end_x + offset_x), y + half_width)
-        else:
-            lane = BoundingBox(x - half_width, min(y, end_y + offset_y),
-                               x + half_width, max(y, end_y + offset_y))
-        for box, color in ((lane, (182, 68, 39)), (self._chop_bounds(end_x, end_y), (238, 128, 65))):
-            left, bottom = camera.project(box.left, box.bottom)
-            right, top = camera.project(box.right, box.top)
-            draw_rectangle(left, bottom, right, top, *color)
+        start_x, start_y = self._chop_start
+        impact = self._chop_bounds(*self._chop_destination)
+        impact_x = (impact.left + impact.right) / 2
+        impact_y = (impact.bottom + impact.top) / 2
+        axis_x, axis_y = FACING_AXES[self.facing]
+        along = (impact_x - start_x) * axis_x + (impact_y - start_y) * axis_y
+        half_impact = self.CHOP_IMPACT_HALF_WIDTH if axis_x else self.CHOP_IMPACT_HALF_HEIGHT
+        lane_length = max(1, round(along - half_impact + 3))
+        lane_x = start_x + axis_x * lane_length / 2
+        lane_y = start_y + axis_y * lane_length / 2
+        self._chop_warning_lane.composite_draw(
+            atan2(axis_y, axis_x), '', *camera.project(lane_x, lane_y),
+            lane_length, self.CHOP_LANE_HALF_WIDTH * 2,
+        )
+        self._chop_warning_impact.draw(
+            *camera.project(impact_x, impact_y),
+            impact.right - impact.left, impact.top - impact.bottom,
+        )
 
 
 class BossGroundEffects:
